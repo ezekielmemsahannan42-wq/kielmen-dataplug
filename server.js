@@ -6164,6 +6164,7 @@ app.get(
   }
 );
 
+
 // ======================================================
 // OWNER DASHBOARD: RETRY ALL ELIGIBLE FAILED ORDERS
 // ======================================================
@@ -6185,8 +6186,8 @@ app.post(
     try {
       await client.query("BEGIN");
 
-      // Get ALL paid failed orders without a supplier reference.
-      // This is not limited to the 100 orders shown on the dashboard.
+      // Select paid orders that failed because of insufficient
+      // DataMart balance. Do not create a new customer order.
       const candidates = await client.query(`
         SELECT
           reference,
@@ -6216,7 +6217,7 @@ app.post(
           savedResponse
         ).toLowerCase();
 
-        // Only retry failures clearly caused by insufficient balance.
+        // Retry only confirmed insufficient-balance failures.
         const insufficientBalance =
           /insufficient|not enough balance|low balance|wallet balance/.test(
             responseText
@@ -6228,7 +6229,8 @@ app.post(
           results.details.push({
             reference: order.reference,
             result: "skipped",
-            reason: "Not confirmed as an insufficient-balance failure."
+            reason:
+              "Not confirmed as an insufficient-balance failure."
           });
 
           continue;
@@ -6237,9 +6239,8 @@ app.post(
         eligibleOrders.push(order);
       }
 
-      // Claim eligible orders before making supplier requests.
-      // This prevents simultaneous Retry All requests from
-      // purchasing the same orders twice.
+      // Claim each existing order to prevent duplicate
+      // simultaneous supplier purchases.
       const claimedOrders = [];
 
       for (const order of eligibleOrders) {
@@ -6270,15 +6271,14 @@ app.post(
           results.details.push({
             reference: order.reference,
             result: "skipped",
-            reason: "Order changed or was already claimed."
+            reason: "Order already claimed or changed."
           });
         }
       }
 
       await client.query("COMMIT");
 
-      // Process orders one at a time to reduce supplier rate-limit
-      // pressure and avoid simultaneous purchase requests.
+      // Retry the existing paid orders one at a time.
       for (const order of claimedOrders) {
         results.attempted++;
 
@@ -6319,6 +6319,8 @@ app.post(
             error.message
           );
 
+          // Keep the customer payment as paid.
+          // Mark delivery as failed so the owner can retry later.
           await pool.query(
             `
               UPDATE orders
@@ -6338,7 +6340,7 @@ app.post(
             ]
           ).catch(updateError => {
             console.error(
-              "Retry All could not save failure:",
+              "Could not save retry failure:",
               order.reference,
               updateError.message
             );
@@ -6380,6 +6382,7 @@ app.post(
     }
   }
 );
+
 
 // ======================================================
 // OWNER DASHBOARD: TOP AGENTS RANKINGS
