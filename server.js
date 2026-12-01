@@ -6165,9 +6165,10 @@ app.get(
 );
 
 
-// ======================================================
-// OWNER DASHBOARD: RETRY ALL ELIGIBLE FAILED ORDERS
-// ======================================================
+
+ // ======================================================
+ // OWNER DASHBOARD: RETRY ALL PAID FAILED ORDERS
+ // ======================================================
 
 app.post(
   "/owner/orders/retry-all",
@@ -6186,16 +6187,15 @@ app.post(
     try {
       await client.query("BEGIN");
 
-      // Select paid orders that failed because of insufficient
-      // DataMart balance. Do not create a new customer order.
+      // Get EVERY paid failed order.
+      // Do not filter by phone number or error message.
       const candidates = await client.query(`
         SELECT
           reference,
           phone,
           network,
           bundle,
-          amount,
-          supplier_response
+          amount
         FROM orders
         WHERE status = 'paid'
           AND delivery_status = 'failed'
@@ -6204,46 +6204,10 @@ app.post(
         FOR UPDATE SKIP LOCKED
       `);
 
-      const eligibleOrders = [];
-
-      for (const order of candidates.rows) {
-        const savedResponse =
-          order.supplier_response &&
-          typeof order.supplier_response === "object"
-            ? order.supplier_response
-            : {};
-
-        const responseText = JSON.stringify(
-          savedResponse
-        ).toLowerCase();
-
-        // Retry only confirmed insufficient-balance failures.
-        const insufficientBalance =
-          /insufficient|not enough balance|low balance|wallet balance/.test(
-            responseText
-          );
-
-        if (!insufficientBalance) {
-          results.skipped++;
-
-          results.details.push({
-            reference: order.reference,
-            result: "skipped",
-            reason:
-              "Not confirmed as an insufficient-balance failure."
-          });
-
-          continue;
-        }
-
-        eligibleOrders.push(order);
-      }
-
-      // Claim each existing order to prevent duplicate
-      // simultaneous supplier purchases.
       const claimedOrders = [];
 
-      for (const order of eligibleOrders) {
+      // Claim every eligible order independently.
+      for (const order of candidates.rows) {
         const claim = await client.query(
           `
             UPDATE orders
@@ -6263,7 +6227,7 @@ app.post(
           [order.reference]
         );
 
-        if (claim.rowCount) {
+        if (claim.rowCount > 0) {
           claimedOrders.push(claim.rows[0]);
         } else {
           results.skipped++;
@@ -6278,7 +6242,8 @@ app.post(
 
       await client.query("COMMIT");
 
-      // Retry the existing paid orders one at a time.
+      // Process every claimed order separately.
+      // Orders with the same phone number are not combined.
       for (const order of claimedOrders) {
         results.attempted++;
 
@@ -6308,6 +6273,7 @@ app.post(
 
           results.details.push({
             reference: order.reference,
+            phone: order.phone,
             result: "accepted",
             supplier_reference: purchase.supplierReference
           });
@@ -6319,8 +6285,8 @@ app.post(
             error.message
           );
 
-          // Keep the customer payment as paid.
-          // Mark delivery as failed so the owner can retry later.
+          // Payment remains PAID.
+          // Delivery returns to FAILED for another retry.
           await pool.query(
             `
               UPDATE orders
@@ -6340,7 +6306,7 @@ app.post(
             ]
           ).catch(updateError => {
             console.error(
-              "Could not save retry failure:",
+              "Could not save failed order:",
               order.reference,
               updateError.message
             );
@@ -6350,6 +6316,7 @@ app.post(
 
           results.details.push({
             reference: order.reference,
+            phone: order.phone,
             result: "failed",
             reason: error.message
           });
@@ -6382,6 +6349,7 @@ app.post(
     }
   }
 );
+
 
 
 // ======================================================
