@@ -6460,6 +6460,230 @@ app.get("/owner/profit-report", requireOwner, async (req, res) => {
 });
 
 // ======================================================
+// OWNER: DAILY AGENT PROFIT LEADERBOARD
+// ======================================================
+
+app.get(
+  "/owner/daily-agent-profit-rankings",
+  requireOwner,
+  async (req, res) => {
+    try {
+      const date = String(req.query.date || "").trim();
+
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+        return res.status(400).json({
+          success: false,
+          message: "A valid date is required."
+        });
+      }
+
+      const result = await pool.query(
+        `
+          SELECT
+            a.id,
+            a.full_name,
+            a.business_name,
+            a.agent_code,
+
+            COUNT(o.id)::int AS order_count,
+
+            COALESCE(
+              SUM(o.amount - o.agent_base_price),
+              0
+            ) AS profit
+
+          FROM agents a
+
+          INNER JOIN orders o
+            ON o.agent_id = a.id
+
+          WHERE
+            (o.created_at AT TIME ZONE 'Africa/Accra')::date = $1::date
+
+            AND LOWER(TRIM(COALESCE(o.status, ''))) = 'paid'
+
+            AND o.agent_base_price IS NOT NULL
+
+            AND o.supplier_reference IS NOT NULL
+
+            AND LOWER(TRIM(COALESCE(o.delivery_status, '')))
+              IN (
+                'processing',
+                'delivered',
+                'completed',
+                'success',
+                'successful'
+              )
+
+          GROUP BY
+            a.id,
+            a.full_name,
+            a.business_name,
+            a.agent_code
+
+          ORDER BY
+            profit DESC,
+            order_count DESC
+
+          LIMIT 50
+        `,
+        [date]
+      );
+
+      return res.json({
+        success: true,
+        date,
+        rankings: result.rows
+      });
+
+    } catch (error) {
+      console.error(
+        "Daily agent profit leaderboard error:",
+        error
+      );
+
+      return res.status(500).json({
+        success: false,
+        message: "Could not load daily agent profit rankings."
+      });
+    }
+  }
+);
+
+
+// ======================================================
+// OWNER: DAILY PROFIT HISTORY — LAST 30 DAYS
+// ======================================================
+
+app.get(
+  "/owner/profit-history",
+  requireOwner,
+  async (req, res) => {
+    try {
+      const result = await pool.query(`
+        WITH daily_orders AS (
+          SELECT
+            (created_at AT TIME ZONE 'Africa/Accra')::date
+              AS report_date,
+
+            COALESCE(
+              SUM(
+                CASE
+                  WHEN agent_id IS NOT NULL
+                   AND supplier_cost IS NOT NULL
+                  THEN agent_base_price - supplier_cost
+                  ELSE 0
+                END
+              ),
+              0
+            ) AS agent_profit,
+
+            COALESCE(
+              SUM(
+                CASE
+                  WHEN agent_id IS NULL
+                   AND supplier_cost IS NOT NULL
+                  THEN amount - supplier_cost
+                  ELSE 0
+                END
+              ),
+              0
+            ) AS public_profit
+
+          FROM orders
+
+          WHERE
+            (created_at AT TIME ZONE 'Africa/Accra')::date
+              >= (
+                (NOW() AT TIME ZONE 'Africa/Accra')::date - 29
+              )
+
+            AND LOWER(TRIM(COALESCE(status, ''))) = 'paid'
+
+            AND supplier_reference IS NOT NULL
+
+            AND LOWER(TRIM(COALESCE(delivery_status, '')))
+              IN (
+                'processing',
+                'delivered',
+                'completed',
+                'success',
+                'successful'
+              )
+
+          GROUP BY report_date
+        ),
+
+        daily_deposits AS (
+          SELECT
+            (credited_at AT TIME ZONE 'Africa/Accra')::date
+              AS report_date,
+
+            COUNT(*)::int AS deposit_count,
+
+            COALESCE(SUM(fee_amount), 0) AS deposit_fees
+
+          FROM agent_wallet_deposits
+
+          WHERE
+            credited_at IS NOT NULL
+
+            AND (credited_at AT TIME ZONE 'Africa/Accra')::date
+              >= (
+                (NOW() AT TIME ZONE 'Africa/Accra')::date - 29
+              )
+
+            AND LOWER(TRIM(COALESCE(status, ''))) = 'successful'
+
+          GROUP BY report_date
+        )
+
+        SELECT
+          COALESCE(o.report_date, d.report_date) AS report_date,
+
+          COALESCE(o.agent_profit, 0) AS agent_profit,
+
+          COALESCE(o.public_profit, 0) AS public_profit,
+
+          COALESCE(d.deposit_fees, 0) AS deposit_fees,
+
+          (
+            COALESCE(o.agent_profit, 0) +
+            COALESCE(o.public_profit, 0) +
+            COALESCE(d.deposit_fees, 0)
+          ) AS total_profit,
+
+          COALESCE(d.deposit_count, 0)::int AS deposit_count
+
+        FROM daily_orders o
+
+        FULL OUTER JOIN daily_deposits d
+          ON d.report_date = o.report_date
+
+        ORDER BY report_date DESC
+      `);
+
+      return res.json({
+        success: true,
+        history: result.rows
+      });
+
+    } catch (error) {
+      console.error(
+        "Owner profit history error:",
+        error
+      );
+
+      return res.status(500).json({
+        success: false,
+        message: "Could not load profit history."
+      });
+    }
+  }
+);
+
+
+// ======================================================
 // OWNER DASHBOARD: TOP AGENTS RANKINGS
 // ======================================================
 // ======================================================
