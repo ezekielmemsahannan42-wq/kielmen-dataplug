@@ -1260,38 +1260,37 @@ try {
       purchase.raw
     ).toLowerCase();
 
-    // Detect DataMart manual processing / verification.
-    const isOnHold =
-      processingMethod === "manual" ||
+    // Read DataMart's actual order status first.
+const dataMartOrderStatus = String(
+  supplierData.orderStatus ||
+  supplierData.status ||
+  supplierData.delivery_status ||
+  ""
+).trim().toLowerCase();
 
-      supplierMessage.includes(
-        "manual processing"
-      ) ||
+// Respect DataMart's explicit processing status.
+const dataMartIsProcessing = [
+  "processing",
+  "in progress",
+  "in_progress"
+].includes(dataMartOrderStatus);
 
-      supplierMessage.includes(
-        "stored for manual processing"
-      ) ||
+// Only mark On Hold when DataMart has not
+// explicitly confirmed that the order is processing.
+const isOnHold = !dataMartIsProcessing && (
+  processingMethod === "manual" ||
+  supplierMessage.includes("manual processing") ||
+  supplierMessage.includes("stored for manual processing") ||
+  supplierMessage.includes("verifying") ||
+  supplierMessage.includes("on hold") ||
+  supplierResponseText.includes("beneficiary not allowed") ||
+  supplierResponseText.includes("stored for manual processing")
+);
 
-      supplierMessage.includes(
-        "verifying"
-      ) ||
-
-      supplierMessage.includes(
-        "on hold"
-      ) ||
-
-      supplierResponseText.includes(
-        "beneficiary not allowed"
-      ) ||
-
-      supplierResponseText.includes(
-        "stored for manual processing"
-      );
-
-    // Save the correct status immediately.
-    const initialDeliveryStatus = isOnHold
-      ? "on_hold"
-      : "processing";
+// Save the initial delivery status.
+const initialDeliveryStatus = isOnHold
+  ? "on_hold"
+  : "processing";
 
     await pool.query(
       `
@@ -1363,44 +1362,35 @@ try {
 
 // ============================================================
 // UNIFIED DATAMART STATUS MAPPING
-// ============================================================
-
+// ========================================================
 function mapDataMartOrderStatus(result) {
   const data = result?.data || {};
   const apiResponse = data.apiResponse || {};
 
+  // Prioritize DataMart's actual order status.
   const statusRaw = String(
-    apiResponse.status ||
-    data.status ||
-    data.delivery_status ||
     data.orderStatus ||
-    result?.delivery_status ||
+    data.delivery_status ||
+    data.status ||
     result?.orderStatus ||
+    result?.delivery_status ||
+    apiResponse.status ||
     ""
   ).trim().toLowerCase();
 
   const statusText = statusRaw.replace(/[_-]+/g, " ");
 
-  const processingMethod = String(
-    apiResponse.processingMethod ||
-    data.processingMethod ||
-    result?.processingMethod ||
-    ""
-  ).trim().toLowerCase();
-
   const messageText = [
-    apiResponse.message,
     data.message,
     result?.message,
-    apiResponse.description,
     data.description,
-    result?.description
+    result?.description,
+    apiResponse.message,
+    apiResponse.description
   ]
     .filter(Boolean)
     .join(" ")
     .toLowerCase();
-
-  const combinedText = statusText + " " + messageText;
 
   // Confirmed successful delivery.
   if (
@@ -1424,18 +1414,28 @@ function mapDataMartOrderStatus(result) {
     return "refunded";
   }
 
-  // Detect DataMart verification and hold messages
-  // before interpreting generic pending/processing responses.
-  const isOnHold =
+  // Respect explicit processing status before
+  // interpreting nested manual-processing messages.
+  if (
+    [
+      "processing",
+      "in progress",
+      "in_progress"
+    ].includes(statusRaw)
+  ) {
+    return "processing";
+  }
+
+  // Detect verification and hold statuses.
+  if (
     statusText.includes("on hold") ||
     statusText.includes("verifying") ||
     statusText.includes("verification") ||
-    combinedText.includes("beneficiary not allowed") ||
-    combinedText.includes("not accepted yet") ||
-    combinedText.includes("temporarily rejected") ||
-    combinedText.includes("on hold");
-
-  if (isOnHold) {
+    messageText.includes("beneficiary not allowed") ||
+    messageText.includes("not accepted yet") ||
+    messageText.includes("temporarily rejected") ||
+    messageText.includes("on hold")
+  ) {
     return "on_hold";
   }
 
@@ -1451,39 +1451,17 @@ function mapDataMartOrderStatus(result) {
     return "failed";
   }
 
-  // Manual orders awaiting supplier processing.
-  if (
-    processingMethod === "manual" &&
-    (
-      ["pending", "waiting"].includes(statusRaw) ||
-      messageText.includes("manual processing") ||
-      messageText.includes("stored for manual processing")
-    )
-  ) {
-    return "on_hold";
-  }
-
-  // Processing.
-  if (
-    [
-      "processing",
-      "in progress",
-      "in_progress"
-    ].includes(statusRaw)
-  ) {
-    return "processing";
-  }
-
-  // Pending.
+  // Pending orders.
   if (
     ["pending", "waiting"].includes(statusRaw)
   ) {
     return "pending";
   }
 
-  // Unknown status: preserve the existing Kielmen status.
+  // Unknown status: preserve existing Kielmen status.
   return null;
 }
+
 
 // ============================================================
 // REFRESH EXISTING DATAMART ORDER STATUS
