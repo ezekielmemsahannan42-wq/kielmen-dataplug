@@ -959,7 +959,7 @@ async function purchaseDataFromSupplier(
     idempotencyKey
   );
 
-  const supplierReference = supplierReferenceFrom(result);
+    const supplierReference = supplierReferenceFrom(result);
 
   if (!supplierReference) {
     throw new Error(
@@ -967,8 +967,26 @@ async function purchaseDataFromSupplier(
     );
   }
 
+  // DataMart returns the supplier cost in data.price.
+  const supplierCost = Number(result?.data?.price);
+
+  if (!Number.isFinite(supplierCost) || supplierCost < 0) {
+    throw new Error(
+      "DataMart response did not include a valid supplier price. Check the purchase response."
+    );
+  }
+
+  // Save the supplier cost against the original Kielmen order.
+  await pool.query(
+    `UPDATE orders
+     SET supplier_cost = $1
+     WHERE reference = $2`,
+    [supplierCost, order.reference]
+  );
+
   return {
     supplierReference,
+    supplierCost,
     raw: result
   };
 }
