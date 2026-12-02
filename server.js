@@ -1347,18 +1347,11 @@ try {
 // UNIFIED DATAMART STATUS MAPPING
 // ============================================================
 
-
-
-
-
-
 function mapDataMartOrderStatus(result) {
   const data = result?.data || {};
   const apiResponse = data.apiResponse || {};
 
-  // Prefer DataMart's nested API status because it may be
-  // newer than the outer order status.
-  const status = String(
+  const statusRaw = String(
     apiResponse.status ||
     data.status ||
     data.delivery_status ||
@@ -1368,6 +1361,8 @@ function mapDataMartOrderStatus(result) {
     ""
   ).trim().toLowerCase();
 
+  const statusText = statusRaw.replace(/[_-]+/g, " ");
+
   const processingMethod = String(
     apiResponse.processingMethod ||
     data.processingMethod ||
@@ -1375,83 +1370,102 @@ function mapDataMartOrderStatus(result) {
     ""
   ).trim().toLowerCase();
 
-  const message = String(
-    apiResponse.message ||
-    data.message ||
-    result?.message ||
-    ""
-  ).trim().toLowerCase();
+  const messageText = [
+    apiResponse.message,
+    data.message,
+    result?.message,
+    apiResponse.description,
+    data.description,
+    result?.description
+  ]
+    .filter(Boolean)
+    .join(" ")
+    .toLowerCase();
 
-  // Completed delivery
+  const combinedText = statusText + " " + messageText;
+
+  // Confirmed successful delivery.
   if (
-    ["delivered", "completed", "complete", "success", "successful"]
-      .includes(status)
+    [
+      "delivered",
+      "completed",
+      "complete",
+      "success",
+      "successful"
+    ].includes(statusRaw)
   ) {
     return "delivered";
   }
 
-  // Refunded
-  if (status === "refunded") {
+  if (statusText.includes("delivered")) {
+    return "delivered";
+  }
+
+  // Refunded orders.
+  if (statusRaw === "refunded") {
     return "refunded";
   }
 
-  // Final failure
+  // Detect DataMart verification and hold messages
+  // before interpreting generic pending/processing responses.
+  const isOnHold =
+    statusText.includes("on hold") ||
+    statusText.includes("verifying") ||
+    statusText.includes("verification") ||
+    combinedText.includes("beneficiary not allowed") ||
+    combinedText.includes("not accepted yet") ||
+    combinedText.includes("temporarily rejected") ||
+    combinedText.includes("on hold");
+
+  if (isOnHold) {
+    return "on_hold";
+  }
+
+  // Confirmed final failure.
   if (
-    ["failed", "rejected", "cancelled", "canceled"]
-      .includes(status)
+    [
+      "failed",
+      "rejected",
+      "cancelled",
+      "canceled"
+    ].includes(statusRaw)
   ) {
     return "failed";
   }
 
-  // Manual orders awaiting supplier processing
+  // Manual orders awaiting supplier processing.
   if (
     processingMethod === "manual" &&
     (
-      ["pending", "waiting"].includes(status) ||
-      message.includes("manual processing") ||
-      message.includes("stored for manual processing")
+      ["pending", "waiting"].includes(statusRaw) ||
+      messageText.includes("manual processing") ||
+      messageText.includes("stored for manual processing")
     )
   ) {
     return "on_hold";
   }
 
-  // Processing must not be mistaken for pending
+  // Processing.
   if (
-    ["processing", "in progress", "in_progress"].includes(status)
+    [
+      "processing",
+      "in progress",
+      "in_progress"
+    ].includes(statusRaw)
   ) {
     return "processing";
   }
 
-  // Pending / waiting
-  if (["pending", "waiting"].includes(status)) {
-    if (
-      message.includes("verifying") ||
-      message.includes("on hold") ||
-      message.includes("beneficiary not allowed") ||
-      message.includes("manual processing")
-    ) {
-      return "on_hold";
-    }
-
+  // Pending.
+  if (
+    ["pending", "waiting"].includes(statusRaw)
+  ) {
     return "pending";
   }
 
-  // Other hold statuses
-  if (
-    ["on_hold", "on hold", "hold", "verifying", "verification"]
-      .includes(status)
-  ) {
-    return "on_hold";
-  }
-
-  // Unknown status: preserve Kielmen's existing status.
+  // Unknown status: preserve the existing Kielmen status.
   return null;
 }
-
-
-
-
-
 
 // ============================================================
 // REFRESH EXISTING DATAMART ORDER STATUS
@@ -3141,6 +3155,7 @@ app.get(
             amount,
             status,
             delivery_status,
+            delivered_at,
             created_at,
             updated_at
           FROM orders
@@ -3158,6 +3173,7 @@ app.get(
           amount: Number(order.amount)
         }))
       });
+
     } catch (error) {
       console.error("Agent orders error:", {
         message: error.message,
@@ -3173,6 +3189,7 @@ app.get(
     }
   }
 );
+
 
 // ============================================================
 // AGENT WALLET API
