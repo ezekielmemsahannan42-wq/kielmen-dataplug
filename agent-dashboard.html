@@ -2196,12 +2196,13 @@ function renderOrders() {
           color:#ffd58a;
           line-height:1.6;
         ">
-          <strong>⚠️ Customer number is on hold with DataMart</strong>
-          <p style="margin:6px 0 0">
-            This customer's number is being verified by DataMart.
-            The order is still being monitored. Do not place another
-            order or charge the customer again.
-          </p>
+          <strong>⚠️ Your number is temporarily on hold with Kielmen</strong>
+<p style="margin:6px 0 0">
+  Your order is currently being verified by our delivery team.
+  We are monitoring it and will update you once verification
+  is complete. Please do not place another order or make
+  another payment.
+</p>
         </div>
       `
       : "";
@@ -2319,7 +2320,7 @@ function renderRecentOrders() {
         ${
           isOnHold
             ? `<p style="color:#d99b36;font-weight:700">
-                 ⚠️ This customer's number is on hold with DataMart.
+                ⚠️ This customer's number is temporarily on hold with Kielmen.
                </p>`
             : ""
         }
