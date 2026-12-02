@@ -3555,6 +3555,81 @@ function initializePasswordResetManagement() {
   }
 }
 
+// ======================================================
+// DAILY PROFIT REPORT
+// ======================================================
+
+async function loadDailyProfitReport() {
+  const dateInput = byId("profitReportDate");
+
+  if (!dateInput) return;
+
+  const date = dateInput.value;
+
+  if (!date) return;
+
+  const data = await ownerRequest(
+    "/owner/profit-report?date=" +
+    encodeURIComponent(date)
+  );
+
+  if (!data.success) {
+    throw new Error(
+      data.message || "Could not load profit report."
+    );
+  }
+
+  byId("dailyAgentProfit").textContent =
+    money(data.agent_profit);
+
+  byId("dailyPublicProfit").textContent =
+    money(data.public_profit);
+
+  byId("dailyDepositFees").textContent =
+    money(data.deposit_fees);
+
+  byId("dailyTotalProfit").textContent =
+    money(data.total_profit);
+
+  byId("profitReportOrderCounts").textContent =
+    "Agent orders: " + data.agent_order_count +
+    " | Public orders: " + data.public_order_count +
+    " | Successful deposits: " + data.deposit_count;
+
+  byId("profitReportMissingCosts").textContent =
+    "Orders without recorded supplier cost: " +
+    data.missing_supplier_cost_count;
+}
+
+// ======================================================
+// PROFIT REPORT DATE AND LIVE REFRESH
+// ======================================================
+
+function initializeProfitReport() {
+  const dateInput = byId("profitReportDate");
+  const searchButton = byId("searchProfitReport");
+
+  if (!dateInput || !searchButton) return;
+
+  if (!dateInput.value) {
+    const ghanaDate = new Intl.DateTimeFormat(
+      "en-CA",
+      { timeZone: "Africa/Accra" }
+    ).format(new Date());
+
+    dateInput.value = ghanaDate;
+  }
+
+  searchButton.onclick = () => {
+    loadDailyProfitReport().catch(error => {
+      console.error(error);
+    });
+  };
+
+  loadDailyProfitReport().catch(error => {
+    console.error(error);
+  });
+}
 /* =========================================
    DASHBOARD REFRESH
 ========================================= */
@@ -3686,6 +3761,7 @@ async function startDashboard() {
   showDashboard();
 
   await loadDashboard();
+   initializeProfitReport();
 
   stopRefreshTimer();
 
