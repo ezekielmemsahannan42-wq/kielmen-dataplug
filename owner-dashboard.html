@@ -1588,45 +1588,89 @@
             </div>
           </section>
 
-          <!-- REVENUE -->
-          <section class="page-section" id="revenueManagement">
-            <div class="section-heading">
-              <div>
-                <h2>Revenue & Profit</h2>
-                <p>Review server-reported sales and estimated agent margins.</p>
-              </div>
-            </div>
+          <!-- REVENUE AND PROFIT -->
+<section class="page-section" id="revenueManagement">
 
-            <div class="notice notice-warning">
-              Sales are not the same as profit. The current <strong>Total Profit</strong> field represents the estimated agent margin returned by your existing dashboard API; it should not be treated as verified net profit after supplier costs, fees, SMS costs or other expenses.
-            </div>
+  <div class="section-heading">
+    <div>
+      <h2>Daily Profit Report</h2>
+      <p>Track agent profit, public sales profit and deposit fees.</p>
+    </div>
+  </div>
 
-            <div class="card-grid">
-              <div class="stat-card">
-                <div class="stat-top"><span class="stat-label">Total Sales</span><span class="stat-icon green">💰</span></div>
-                <div class="stat-value" id="revenueTotalSales">—</div>
-              </div>
-              <div class="stat-card">
-                <div class="stat-top"><span class="stat-label">Estimated Agent Margin</span><span class="stat-icon purple">📈</span></div>
-                <div class="stat-value" id="revenueTotalMargin">—</div>
-              </div>
-              <div class="stat-card">
-                <div class="stat-top"><span class="stat-label">Today's Sales</span><span class="stat-icon blue">📅</span></div>
-                <div class="stat-value" id="revenueTodaySales">—</div>
-              </div>
-              <div class="stat-card">
-                <div class="stat-top"><span class="stat-label">Today's Agent Margin</span><span class="stat-icon orange">📊</span></div>
-                <div class="stat-value" id="revenueTodayMargin">—</div>
-              </div>
-            </div>
+  <div class="panel">
+    <div class="toolbar">
+      <div class="field">
+        <label for="profitReportDate">Select reporting date</label>
+        <input type="date" id="profitReportDate">
+      </div>
 
-            <div class="panel">
-              <div class="panel-header">
-                <div><h3>Financial Reporting</h3><p>Exporting server-backed financial reports requires a reporting endpoint or an export from the existing order data.</p></div>
-              </div>
-              <button class="btn btn-primary" type="button" data-go-page="reportsManagement">Open Reports & Exports →</button>
-            </div>
-          </section>
+      <button
+        class="btn btn-primary"
+        type="button"
+        id="searchProfitReport">
+        Search Date
+      </button>
+    </div>
+  </div>
+
+  <div class="card-grid">
+    <div class="stat-card">
+      <div class="stat-label">Agent Wholesale Profit</div>
+      <div class="stat-value" id="dailyAgentProfit">GH₵0.00</div>
+    </div>
+
+    <div class="stat-card">
+      <div class="stat-label">Public Website Profit</div>
+      <div class="stat-value" id="dailyPublicProfit">GH₵0.00</div>
+    </div>
+
+    <div class="stat-card">
+      <div class="stat-label">Deposit Fee Earnings</div>
+      <div class="stat-value" id="dailyDepositFees">GH₵0.00</div>
+    </div>
+
+    <div class="stat-card">
+      <div class="stat-label">Total Daily Profit</div>
+      <div class="stat-value" id="dailyTotalProfit">GH₵0.00</div>
+    </div>
+  </div>
+
+  <div class="notice notice-warning" id="profitReportWarning">
+    Supplier costs that were not recorded cannot be included
+    in verified data-order profit.
+  </div>
+
+  <div class="panel">
+    <h3>Daily Profit Breakdown</h3>
+    <p id="profitReportOrderCounts">Loading report...</p>
+    <p id="profitReportMissingCosts"></p>
+  </div>
+
+  <div class="panel">
+    <h3>Agent Profit Leaderboard</h3>
+    <p>Agents ranked by their selling price minus their base price.</p>
+
+    <div class="table-responsive">
+      <table>
+        <thead>
+          <tr>
+            <th>Rank</th>
+            <th>Agent</th>
+            <th>Orders</th>
+            <th>Profit</th>
+          </tr>
+        </thead>
+        <tbody id="dailyProfitLeaderboard">
+          <tr>
+            <td colspan="4">Loading agents...</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  </section>
 
           <!-- AGENT MANAGEMENT -->
           <section class="page-section" id="agentManagement">
