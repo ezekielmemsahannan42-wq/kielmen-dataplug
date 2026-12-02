@@ -3559,6 +3559,7 @@ function initializePasswordResetManagement() {
 // DAILY PROFIT REPORT
 // ======================================================
 
+
 async function loadDailyProfitReport() {
   const dateInput = byId("profitReportDate");
 
@@ -3568,38 +3569,181 @@ async function loadDailyProfitReport() {
 
   if (!date) return;
 
-  const data = await ownerRequest(
-    "/owner/profit-report?date=" +
-    encodeURIComponent(date)
-  );
+  const reportBody = byId("dailyProfitLeaderboard");
+  const historyBody = byId("profitHistoryBody");
 
-  if (!data.success) {
-    throw new Error(
-      data.message || "Could not load profit report."
-    );
+  if (reportBody) {
+    reportBody.innerHTML =
+      '<tr><td colspan="4">Loading agent rankings...</td></tr>';
   }
 
-  byId("dailyAgentProfit").textContent =
-    money(data.agent_profit);
+  if (historyBody) {
+    historyBody.innerHTML =
+      '<tr><td colspan="5">Loading profit history...</td></tr>';
+  }
 
-  byId("dailyPublicProfit").textContent =
-    money(data.public_profit);
+  try {
+    const [data, rankingData, historyData] =
+      await Promise.all([
+        ownerRequest(
+          "/owner/profit-report?date=" +
+          encodeURIComponent(date)
+        ),
 
-  byId("dailyDepositFees").textContent =
-    money(data.deposit_fees);
+        ownerRequest(
+          "/owner/daily-agent-profit-rankings?date=" +
+          encodeURIComponent(date)
+        ),
 
-  byId("dailyTotalProfit").textContent =
-    money(data.total_profit);
+        ownerRequest("/owner/profit-history")
+      ]);
 
-  byId("profitReportOrderCounts").textContent =
-    "Agent orders: " + data.agent_order_count +
-    " | Public orders: " + data.public_order_count +
-    " | Successful deposits: " + data.deposit_count;
+    if (!data.success) {
+      throw new Error(
+        data.message || "Could not load profit report."
+      );
+    }
 
-  byId("profitReportMissingCosts").textContent =
-    "Orders without recorded supplier cost: " +
-    data.missing_supplier_cost_count;
+    if (!rankingData.success) {
+      throw new Error(
+        rankingData.message ||
+        "Could not load daily agent rankings."
+      );
+    }
+
+    if (!historyData.success) {
+      throw new Error(
+        historyData.message ||
+        "Could not load profit history."
+      );
+    }
+
+    // DAILY PROFIT CARDS
+
+    byId("dailyAgentProfit").textContent =
+      money(data.agent_profit);
+
+    byId("dailyPublicProfit").textContent =
+      money(data.public_profit);
+
+    byId("dailyDepositFees").textContent =
+      money(data.deposit_fees);
+
+    byId("dailyTotalProfit").textContent =
+      money(data.total_profit);
+
+    byId("profitReportOrderCounts").textContent =
+      "Agent orders: " + data.agent_order_count +
+      " | Public orders: " + data.public_order_count +
+      " | Successful deposits: " + data.deposit_count;
+
+    byId("profitReportMissingCosts").textContent =
+      "Orders without recorded supplier cost: " +
+      data.missing_supplier_cost_count;
+
+
+    // DAILY AGENT PROFIT LEADERBOARD
+
+    if (reportBody) {
+      const agents = rankingData.rankings || [];
+
+      if (!agents.length) {
+        reportBody.innerHTML = `
+          <tr>
+            <td colspan="4">
+              No agent profit recorded for ${escapeHTML(date)}.
+            </td>
+          </tr>
+        `;
+      } else {
+        reportBody.innerHTML = agents
+          .map((agent, index) => `
+            <tr>
+              <td>${index + 1}</td>
+
+              <td>
+                ${escapeHTML(
+                  agent.business_name ||
+                  agent.full_name ||
+                  "—"
+                )}
+              </td>
+
+              <td>
+                ${Number(agent.order_count || 0)}
+              </td>
+
+              <td>
+                ${money(agent.profit)}
+              </td>
+            </tr>
+          `)
+          .join("");
+      }
+    }
+
+
+    // LAST 30 DAYS PROFIT HISTORY
+
+    if (historyBody) {
+      const history = historyData.history || [];
+
+      if (!history.length) {
+        historyBody.innerHTML = `
+          <tr>
+            <td colspan="5">
+              No profit history is available yet.
+            </td>
+          </tr>
+        `;
+      } else {
+        historyBody.innerHTML = history
+          .map(day => `
+            <tr>
+              <td>${escapeHTML(
+                String(day.report_date).slice(0, 10)
+              )}</td>
+
+              <td>${money(day.agent_profit)}</td>
+
+              <td>${money(day.public_profit)}</td>
+
+              <td>${money(day.deposit_fees)}</td>
+
+              <td><strong>${money(day.total_profit)}</strong></td>
+            </tr>
+          `)
+          .join("");
+      }
+    }
+
+  } catch (error) {
+    console.error("Daily profit report error:", error);
+
+    if (reportBody) {
+      reportBody.innerHTML = `
+        <tr>
+          <td colspan="4">
+            ${escapeHTML(error.message)}
+          </td>
+        </tr>
+      `;
+    }
+
+    if (historyBody) {
+      historyBody.innerHTML = `
+        <tr>
+          <td colspan="5">
+            Could not load profit history.
+          </td>
+        </tr>
+      `;
+    }
+
+    throw error;
+  }
 }
+
 
 // ======================================================
 // PROFIT REPORT DATE AND LIVE REFRESH
