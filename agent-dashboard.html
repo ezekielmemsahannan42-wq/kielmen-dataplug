@@ -2060,109 +2060,284 @@ function orderSearchFields(order){
 }
 
 // Convert saved server statuses into customer-friendly labels.
-function formatAgentDeliveryStatus(value){
-  const status=String(value||"").trim().toLowerCase();
 
-  const labels={
-    pending:"Pending",
-    waiting:"Pending",
-    processing:"Processing",
-    on_hold:"On Hold",
-    hold:"On Hold",
-    verifying:"On Hold",
-    completed:"Delivered",
-    complete:"Delivered",
-    delivered:"Delivered",
-    success:"Delivered",
-    successful:"Delivered",
-    failed:"Processing",
-    rejected:"Failed",
-    cancelled:"Failed",
-    canceled:"Failed",
-    refunded:"Refunded"
+function formatAgentDeliveryStatus(value) {
+  const status = String(value || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[-\s]+/g, "_");
+
+  const labels = {
+    pending: "Pending",
+    waiting: "Pending",
+    processing: "Processing",
+    in_progress: "Processing",
+    on_hold: "On Hold — Verifying",
+    hold: "On Hold — Verifying",
+    verifying: "On Hold — Verifying",
+    delivered: "Delivered",
+    completed: "Delivered",
+    complete: "Delivered",
+    success: "Delivered",
+    successful: "Delivered",
+    failed: "Failed",
+    rejected: "Failed",
+    cancelled: "Failed",
+    canceled: "Failed",
+    refunded: "Refunded"
   };
 
-  return labels[status] || (status ? status : "Not provided");
+  return labels[status] || (status || "Not provided");
 }
 
-function renderOrders(){
-  const target=document.getElementById("ordersList");
-  const term=document.getElementById("orderSearch").value.trim().toLowerCase();
+function formatAgentOrderDate(value) {
+  if (!value) return "Date unavailable";
 
-  const filtered=orders.filter(order=>
-    orderSearchFields(order).some(value=>
-      String(value??"").toLowerCase().includes(term)
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
+    return "Date unavailable";
+  }
+
+  return date.toLocaleString("en-GB", {
+    timeZone: "Africa/Accra",
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit"
+  });
+}
+
+function renderOrders() {
+  const target = document.getElementById("ordersList");
+  const term = document.getElementById("orderSearch")
+    .value.trim().toLowerCase();
+
+  const filtered = orders.filter(order =>
+    orderSearchFields(order).some(value =>
+      String(value ?? "").toLowerCase().includes(term)
     )
   );
 
-  document.getElementById("orderCount").textContent=
-    filtered.length+" of "+orders.length+" orders";
+  document.getElementById("orderCount").textContent =
+    filtered.length + " of " + orders.length + " orders";
 
-  if(!filtered.length){
-    target.textContent=term
-      ?"No orders match your search."
-      :"No orders were returned for this agent account.";
+  if (!filtered.length) {
+    target.textContent = term
+      ? "No orders match your search."
+      : "No orders were returned for this agent account.";
     return;
   }
 
-  target.innerHTML=filtered.map(order=>{
-    const network=order.network||"Network";
-    const bundle=order.bundle||"Bundle";
-    const payment=order.payment_status||order.paymentStatus||order.status||"Unknown";
+  target.innerHTML = filtered.map(order => {
+    const network = order.network || "Network";
+    const bundle = order.bundle || "Bundle";
 
-    const delivery=formatAgentDeliveryStatus(
-      order.delivery_status||order.deliveryStatus
-    );
+    const payment =
+      order.payment_status ||
+      order.paymentStatus ||
+      order.status ||
+      "Unknown";
 
-    const phone=order.phone||order.customer_phone||order.customerPhone||"Not provided";
-    const reference=order.reference||order.reference_code||order.transaction_reference||"Not available";
-    const amount=order.amount??order.total??0;
+    const rawDelivery =
+      order.delivery_status ||
+      order.deliveryStatus ||
+      "";
 
-    const date=order.created_at
-      ?new Date(order.created_at).toLocaleString("en-GB",{timeZone:"Africa/Accra"})
-      :"Date unavailable";
+    const delivery = formatAgentDeliveryStatus(rawDelivery);
 
-    return `<article class="order-card">
-      <h3>${escapeHTML(network)} · ${escapeHTML(bundle)}</h3>
-      <p class="stat-note">Reference: ${escapeHTML(reference)}</p>
-      <p class="stat-note">Customer phone: ${escapeHTML(phone)}</p>
-      <p class="stat-note">Order date: ${escapeHTML(date)}</p>
-      <p>Payment status:
-        <span class="order-status">${escapeHTML(payment)}</span>
-      </p>
-      <p>Delivery status:
-        <span class="order-status">${escapeHTML(delivery)}</span>
-      </p>
-      <strong>${money(amount)}</strong>
-    </article>`;
+    const normalizedDelivery = String(rawDelivery)
+      .trim()
+      .toLowerCase();
+
+    const isOnHold = [
+      "on_hold",
+      "hold",
+      "verifying"
+    ].includes(normalizedDelivery);
+
+    const isDelivered = [
+      "delivered",
+      "completed",
+      "complete",
+      "success",
+      "successful"
+    ].includes(normalizedDelivery);
+
+    const phone =
+      order.phone ||
+      order.customer_phone ||
+      order.customerPhone ||
+      "Not provided";
+
+    const reference =
+      order.reference ||
+      order.reference_code ||
+      order.transaction_reference ||
+      "Not available";
+
+    const amount = order.amount ?? order.total ?? 0;
+
+    const date = formatAgentOrderDate(order.created_at);
+
+    const deliveredDate = isDelivered
+      ? formatAgentOrderDate(order.delivered_at)
+      : "";
+
+    const holdNotice = isOnHold
+      ? `
+        <div style="
+          margin-top:14px;
+          padding:14px;
+          border-radius:10px;
+          background:#332a12;
+          border:1px solid #9b7628;
+          color:#ffd58a;
+          line-height:1.6;
+        ">
+          <strong>⚠️ Customer number is on hold with DataMart</strong>
+          <p style="margin:6px 0 0">
+            This customer's number is being verified by DataMart.
+            The order is still being monitored. Do not place another
+            order or charge the customer again.
+          </p>
+        </div>
+      `
+      : "";
+
+    const deliveredNotice = isDelivered
+      ? `
+        <p style="
+          margin-top:12px;
+          color:#7ee2a8;
+          font-weight:700;
+        ">
+          ✓ Delivered on: ${escapeHTML(deliveredDate)}
+        </p>
+      `
+      : "";
+
+    return `
+      <article class="order-card">
+        <h3>
+          ${escapeHTML(network)} · ${escapeHTML(bundle)}
+        </h3>
+
+        <p class="stat-note">
+          Reference: ${escapeHTML(reference)}
+        </p>
+
+        <p class="stat-note">
+          Customer phone: ${escapeHTML(phone)}
+        </p>
+
+        <p class="stat-note">
+          Order date: ${escapeHTML(date)}
+        </p>
+
+        <p>
+          Payment status:
+          <span class="order-status">
+            ${escapeHTML(payment)}
+          </span>
+        </p>
+
+        <p>
+          Delivery status:
+          <span class="order-status">
+            ${escapeHTML(delivery)}
+          </span>
+        </p>
+
+        ${holdNotice}
+        ${deliveredNotice}
+
+        <strong>${money(amount)}</strong>
+      </article>
+    `;
   }).join("");
 }
 
+function renderRecentOrders() {
+  const target = document.getElementById("recentOrders");
 
-
-function renderRecentOrders(){
-  const target=document.getElementById("recentOrders");
-
-  if(!orders.length){
-    target.textContent="No server orders have been returned yet.";
+  if (!orders.length) {
+    target.textContent =
+      "No server orders have been returned yet.";
     return;
   }
 
-  target.innerHTML=orders.slice(0,3).map(order=>{
-    const reference=order.reference||order.reference_code||order.transaction_reference||"Not available";
+  target.innerHTML = orders.slice(0, 3).map(order => {
+    const reference =
+      order.reference ||
+      order.reference_code ||
+      order.transaction_reference ||
+      "Not available";
 
-    const delivery=formatAgentDeliveryStatus(
-      order.delivery_status||order.deliveryStatus
-    );
+    const rawDelivery =
+      order.delivery_status ||
+      order.deliveryStatus ||
+      "";
 
-    return `<div class="message">
-      <strong>${escapeHTML(order.network||"Network")} · ${escapeHTML(order.bundle||"Bundle")}</strong>
-      <p>Reference: ${escapeHTML(reference)}</p>
-      <p>Delivery status: ${escapeHTML(delivery)}</p>
-      <strong>${money(order.amount??order.total??0)}</strong>
-    </div>`;
+    const delivery =
+      formatAgentDeliveryStatus(rawDelivery);
+
+    const normalizedDelivery = String(rawDelivery)
+      .trim()
+      .toLowerCase();
+
+    const isOnHold = [
+      "on_hold",
+      "hold",
+      "verifying"
+    ].includes(normalizedDelivery);
+
+    const isDelivered = [
+      "delivered",
+      "completed",
+      "complete",
+      "success",
+      "successful"
+    ].includes(normalizedDelivery);
+
+    const deliveredDate = isDelivered
+      ? formatAgentOrderDate(order.delivered_at)
+      : "";
+
+    return `
+      <div class="message">
+        <strong>
+          ${escapeHTML(order.network || "Network")} ·
+          ${escapeHTML(order.bundle || "Bundle")}
+        </strong>
+
+        <p>Reference: ${escapeHTML(reference)}</p>
+
+        <p>Delivery status: ${escapeHTML(delivery)}</p>
+
+        ${
+          isOnHold
+            ? `<p style="color:#d99b36;font-weight:700">
+                 ⚠️ This customer's number is on hold with DataMart.
+               </p>`
+            : ""
+        }
+
+        ${
+          isDelivered
+            ? `<p style="color:#168c4c;font-weight:700">
+                 Delivered on: ${escapeHTML(deliveredDate)}
+               </p>`
+            : ""
+        }
+
+        <strong>${money(order.amount ?? order.total ?? 0)}</strong>
+      </div>
+    `;
   }).join("");
 }
+
 
 
 /* PERFORMANCE STATISTICS */
