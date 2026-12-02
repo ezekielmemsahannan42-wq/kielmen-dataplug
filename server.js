@@ -6367,7 +6367,101 @@ app.post(
   }
 );
 
+// ======================================================
+// OWNER: DAILY PROFIT REPORT
+// ======================================================
 
+app.get("/owner/profit-report", requireOwner, async (req, res) => {
+  try {
+    const date = String(req.query.date || "").trim();
+
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      return res.status(400).json({
+        success: false,
+        message: "A valid date is required."
+      });
+    }
+
+    const orders = await pool.query(`
+      SELECT
+        COUNT(*) FILTER (
+          WHERE agent_id IS NOT NULL
+        )::int AS agent_order_count,
+
+        COUNT(*) FILTER (
+          WHERE agent_id IS NULL
+        )::int AS public_order_count,
+
+        COUNT(*) FILTER (
+          WHERE supplier_cost IS NULL
+        )::int AS missing_supplier_cost_count,
+
+        COALESCE(SUM(
+          CASE
+            WHEN agent_id IS NOT NULL
+             AND supplier_cost IS NOT NULL
+            THEN agent_base_price - supplier_cost
+            ELSE 0
+          END
+        ), 0) AS agent_profit,
+
+        COALESCE(SUM(
+          CASE
+            WHEN agent_id IS NULL
+             AND supplier_cost IS NOT NULL
+            THEN amount - supplier_cost
+            ELSE 0
+          END
+        ), 0) AS public_profit
+
+      FROM orders
+      WHERE (created_at AT TIME ZONE 'Africa/Accra')::date = $1::date
+        AND LOWER(TRIM(COALESCE(status, ''))) = 'paid'
+        AND supplier_reference IS NOT NULL
+        AND LOWER(TRIM(COALESCE(delivery_status, '')))
+          IN ('processing', 'delivered', 'completed',
+              'success', 'successful')
+    `, [date]);
+
+    const deposits = await pool.query(`
+      SELECT
+        COUNT(*)::int AS deposit_count,
+        COALESCE(SUM(fee_amount), 0) AS deposit_fees
+      FROM agent_wallet_deposits
+      WHERE (credited_at AT TIME ZONE 'Africa/Accra')::date = $1::date
+        AND LOWER(TRIM(COALESCE(status, ''))) = 'successful'
+    `, [date]);
+
+    const report = orders.rows[0];
+    const deposit = deposits.rows[0];
+
+    const agentProfit = Number(report.agent_profit);
+    const publicProfit = Number(report.public_profit);
+    const depositFees = Number(deposit.deposit_fees);
+
+    res.json({
+      success: true,
+      date,
+      agent_profit: agentProfit,
+      public_profit: publicProfit,
+      deposit_fees: depositFees,
+      total_profit: agentProfit + publicProfit + depositFees,
+      agent_order_count: report.agent_order_count,
+      public_order_count: report.public_order_count,
+      missing_supplier_cost_count:
+        report.missing_supplier_cost_count,
+      deposit_count: deposit.deposit_count
+    });
+
+  } catch (error) {
+    console.error("Owner profit report error:", error);
+
+    res.status(500).json({
+      success: false,
+      message: "Unable to load profit report."
+    });
+  }
+});
 
 // ======================================================
 // OWNER DASHBOARD: TOP AGENTS RANKINGS
@@ -6375,6 +6469,7 @@ app.post(
 // ======================================================
 // OWNER DASHBOARD: TOP AGENTS RANKINGS
 // ======================================================
+
 
 app.get("/owner/agents/rankings", requireOwner, async (req, res) => {
   try {
