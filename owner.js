@@ -3745,8 +3745,9 @@ async function loadDailyProfitReport() {
 }
 
 
+
 // ======================================================
-// PROFIT REPORT DATE AND LIVE REFRESH
+// PROFIT REPORT DATE AND AUTOMATIC LIVE REFRESH
 // ======================================================
 
 function initializeProfitReport() {
@@ -3764,16 +3765,33 @@ function initializeProfitReport() {
     dateInput.value = ghanaDate;
   }
 
+  // Manual search
   searchButton.onclick = () => {
     loadDailyProfitReport().catch(error => {
-      console.error(error);
+      console.error("Daily profit report error:", error);
     });
   };
 
+  // Load immediately when the report initializes
   loadDailyProfitReport().catch(error => {
-    console.error(error);
+    console.error("Daily profit report error:", error);
   });
+
+  // Automatically refresh every 15 seconds.
+  // Prevent duplicate refresh timers.
+  if (!dateInput.dataset.autoRefreshBound) {
+    dateInput.dataset.autoRefreshBound = "true";
+
+    setInterval(() => {
+      if (document.visibilityState === "visible") {
+        loadDailyProfitReport().catch(error => {
+          console.error("Automatic profit refresh error:", error);
+        });
+      }
+    }, 15000);
+  }
 }
+
 /* =========================================
    DASHBOARD REFRESH
 ========================================= */
