@@ -2,7 +2,7 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://kielmen.com/</loc>
-    <lastmod>2026-12-04</lastmod>
+    <lastmod>2026-12-05</lastmod>
   </url>
   <url>
     <loc>https://kielmen.com/24-7-data-hub/</loc>
@@ -137,11 +137,11 @@
     <lastmod>2026-10-24</lastmod>
   </url>
   <url>
-    <loc>https://kielmen.com/billion-data/</loc>
+    <loc>https://kielmen.com/billion-data_2/</loc>
     <lastmod>2026-10-25</lastmod>
   </url>
   <url>
-    <loc>https://kielmen.com/billion-data_2/</loc>
+    <loc>https://kielmen.com/billion-data/</loc>
     <lastmod>2026-10-25</lastmod>
   </url>
   <url>
@@ -393,11 +393,11 @@
     <lastmod>2026-10-28</lastmod>
   </url>
   <url>
-    <loc>https://kielmen.com/kingmomo/</loc>
+    <loc>https://kielmen.com/kingmomo_2/</loc>
     <lastmod>2026-12-01</lastmod>
   </url>
   <url>
-    <loc>https://kielmen.com/kingmomo_2/</loc>
+    <loc>https://kielmen.com/kingmomo/</loc>
     <lastmod>2026-12-01</lastmod>
   </url>
   <url>
@@ -419,6 +419,10 @@
   <url>
     <loc>https://kielmen.com/kwasi-moore/</loc>
     <lastmod>2026-12-03</lastmod>
+  </url>
+  <url>
+    <loc>https://kielmen.com/legacy-boy-galary/</loc>
+    <lastmod>2026-12-04</lastmod>
   </url>
   <url>
     <loc>https://kielmen.com/lekings-ventures/</loc>
@@ -782,6 +786,6 @@
   </url>
   <url>
     <loc>https://kielmen.com/agents/</loc>
-    <lastmod>2026-12-04</lastmod>
+    <lastmod>2026-12-05</lastmod>
   </url>
 </urlset>
