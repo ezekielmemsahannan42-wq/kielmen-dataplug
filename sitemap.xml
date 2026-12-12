@@ -2,7 +2,7 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://kielmen.com/</loc>
-    <lastmod>2026-12-11</lastmod>
+    <lastmod>2026-12-12</lastmod>
   </url>
   <url>
     <loc>https://kielmen.com/24-7-data-hub/</loc>
@@ -98,7 +98,7 @@
   </url>
   <url>
     <loc>https://kielmen.com/baba/</loc>
-    <lastmod>2026-10-24</lastmod>
+    <lastmod>2026-12-11</lastmod>
   </url>
   <url>
     <loc>https://kielmen.com/baby-girl-dataplug/</loc>
@@ -181,12 +181,12 @@
     <lastmod>2026-10-28</lastmod>
   </url>
   <url>
-    <loc>https://kielmen.com/clara/</loc>
-    <lastmod>2026-10-31</lastmod>
-  </url>
-  <url>
     <loc>https://kielmen.com/clara_2/</loc>
     <lastmod>2026-11-06</lastmod>
+  </url>
+  <url>
+    <loc>https://kielmen.com/clara/</loc>
+    <lastmod>2026-10-31</lastmod>
   </url>
   <url>
     <loc>https://kielmen.com/clarex-falaa-data/</loc>
@@ -269,6 +269,10 @@
     <lastmod>2026-12-03</lastmod>
   </url>
   <url>
+    <loc>https://kielmen.com/ep-holdings/</loc>
+    <lastmod>2026-12-11</lastmod>
+  </url>
+  <url>
     <loc>https://kielmen.com/ernesto-hub/</loc>
     <lastmod>2026-10-28</lastmod>
   </url>
@@ -277,8 +281,16 @@
     <lastmod>2026-11-06</lastmod>
   </url>
   <url>
+    <loc>https://kielmen.com/fam-data-hub/</loc>
+    <lastmod>2026-12-11</lastmod>
+  </url>
+  <url>
     <loc>https://kielmen.com/famous-dataplug/</loc>
     <lastmod>2026-10-31</lastmod>
+  </url>
+  <url>
+    <loc>https://kielmen.com/fred-data-service/</loc>
+    <lastmod>2026-12-11</lastmod>
   </url>
   <url>
     <loc>https://kielmen.com/freedomgh/</loc>
@@ -521,6 +533,10 @@
     <lastmod>2026-11-04</lastmod>
   </url>
   <url>
+    <loc>https://kielmen.com/no/</loc>
+    <lastmod>2026-12-11</lastmod>
+  </url>
+  <url>
     <loc>https://kielmen.com/no-business/</loc>
     <lastmod>2026-10-30</lastmod>
   </url>
@@ -593,8 +609,8 @@
     <lastmod>2026-10-28</lastmod>
   </url>
   <url>
-    <loc>https://kielmen.com/quicklink-data-hub/</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://kielmen.com/quicklink-dat-hi-a-hub/</loc>
+    <lastmod>2026-12-11</lastmod>
   </url>
   <url>
     <loc>https://kielmen.com/ranknile/</loc>
@@ -798,6 +814,6 @@
   </url>
   <url>
     <loc>https://kielmen.com/agents/</loc>
-    <lastmod>2026-12-11</lastmod>
+    <lastmod>2026-12-12</lastmod>
   </url>
 </urlset>
