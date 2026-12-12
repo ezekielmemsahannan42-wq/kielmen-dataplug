@@ -1554,6 +1554,7 @@ function getPaymentStatus(order) {
 }
 
 
+
 /* ---------------------------------------------------------
    READ DELIVERY STATUS
 
@@ -1578,7 +1579,20 @@ function getDeliveryStatus(order) {
         ""
     ).trim().toLowerCase();
 
-        // Show held and verification orders as Processing.
+    // Show failed and refunded orders as Processing.
+    if (
+        ["failed", "refunded"].includes(raw) ||
+        ["failed", "refunded"].includes(supplierRaw)
+    ) {
+        return {
+            label: "Processing",
+            className: "processing",
+            description:
+                "Your order is being processed. Please check again for updates."
+        };
+    }
+
+    // Show held and verification orders as Processing.
     if (
         [
             "on_hold",
@@ -1623,6 +1637,7 @@ function getDeliveryStatus(order) {
         };
     }
 
+    // Show successful deliveries as Delivered.
     if (
         [
             "delivered",
@@ -1651,41 +1666,16 @@ function getDeliveryStatus(order) {
         };
     }
 
-    
-if (raw === "failed") {
-    return {
-        label: "Processing",
-        className: "processing",
-        description:
-            "Your order is being processed. Please check again for updates."
-    };
-}
-
-if (["delivery_failed", "rejected", "error"].includes(raw)) {
-    return {
-        label: "Delivery Failed",
-        className: "failed",
-        description:
-            "There is an issue with your data delivery. Please contact support."
-    };
-}
-
-
+    // Show other delivery failure responses as Processing.
     if (
-        [
-            "processing",
-            "in_progress",
-            "queued",
-            "accepted",
-            "submitted",
-            "pending"
-        ].includes(raw)
+        ["delivery_failed", "rejected", "error"].includes(raw) ||
+        ["delivery_failed", "rejected", "error"].includes(supplierRaw)
     ) {
         return {
             label: "Processing",
             className: "processing",
             description:
-                "Your order is being processed. Check again for the latest delivery status."
+                "Your order is being processed. Please check again for updates."
         };
     }
 
@@ -1696,6 +1686,7 @@ if (["delivery_failed", "rejected", "error"].includes(raw)) {
             "The latest delivery status is not available. Please check again later."
     };
 }
+
         
 
 
