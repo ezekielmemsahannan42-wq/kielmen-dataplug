@@ -2080,11 +2080,11 @@ function formatAgentDeliveryStatus(value) {
     complete: "Delivered",
     success: "Delivered",
     successful: "Delivered",
-    failed: "Failed",
+    failed: "Processing",
     rejected: "Failed",
     cancelled: "Failed",
     canceled: "Failed",
-    refunded: "Refunded"
+    refunded: "Processing"
   };
 
   return labels[status] || (status || "Not provided");
