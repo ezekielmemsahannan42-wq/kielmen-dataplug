@@ -2295,6 +2295,99 @@ async function loadWithdrawals() {
 }
 
 /* =========================================
+   LIVE AGENT PROFIT BALANCES
+========================================= */
+
+async function loadAgentProfitBalances() {
+  const tbody = byId("liveAgentProfitBalancesBody");
+
+  if (!tbody) return;
+
+  const data = await ownerRequest(
+    "/owner/agent-profit-balances"
+  );
+
+  if (!data.success) {
+    throw new Error(
+      data.message || "Could not load agent profit balances."
+    );
+  }
+
+  const agents = data.agents || [];
+  const totals = data.totals || {};
+
+  setText(
+    "liveTotalAgentProfit",
+    money(totals.total_profit)
+  );
+
+  setText(
+    "liveAvailableAgentProfit",
+    money(totals.available_withdrawal)
+  );
+
+  setText(
+    "liveAgentProfitPaid",
+    money(totals.total_paid)
+  );
+
+  setText(
+    "liveAgentProfitPending",
+    money(totals.pending_amount)
+  );
+
+  if (!agents.length) {
+    tbody.innerHTML =
+      '<tr><td colspan="7">No agents registered yet.</td></tr>';
+
+    return;
+  }
+
+  tbody.innerHTML = agents.map(agent => {
+    const refs = (agent.references || [])
+      .map(item => `
+        <div class="small">
+          <strong>${escapeHTML(item.reference)}</strong>
+          — ${money(item.profit)}
+        </div>
+      `)
+      .join("");
+
+    return `
+      <tr>
+        <td>
+          ${escapeHTML(
+            agent.business_name ||
+            agent.full_name ||
+            "—"
+          )}
+        </td>
+
+        <td>${escapeHTML(agent.agent_code || agent.agent_id)}</td>
+
+        <td>${money(agent.total_profit)}</td>
+
+        <td>${money(agent.total_paid)}</td>
+
+        <td>${money(agent.pending_amount)}</td>
+
+        <td><strong>${money(agent.available_withdrawal)}</strong></td>
+
+        <td>
+          ${refs || "No profit references"}
+        </td>
+      </tr>
+    `;
+  }).join("");
+
+  setText(
+    "liveAgentProfitUpdated",
+    "Last updated: " + new Date().toLocaleTimeString()
+  );
+}
+
+
+/* =========================================
    UPDATE WITHDRAWAL STATUS
 
    This updates status only.
@@ -3782,13 +3875,20 @@ function initializeProfitReport() {
   if (!dateInput.dataset.autoRefreshBound) {
     dateInput.dataset.autoRefreshBound = "true";
 
-    setInterval(() => {
-      if (document.visibilityState === "visible") {
-        loadDailyProfitReport().catch(error => {
-          console.error("Automatic profit refresh error:", error);
-        });
-      }
-    }, 15000);
+    
+setInterval(() => {
+  if (document.visibilityState === "visible") {
+
+    loadDailyProfitReport().catch(error => {
+      console.error("Automatic profit refresh error:", error);
+    });
+
+    loadAgentProfitBalances().catch(error => {
+      console.error("Live agent profit refresh error:", error);
+    });
+
+  }
+}, 15000);
   }
 }
 
@@ -3842,6 +3942,10 @@ async function loadDashboard() {
         name: "Withdrawals",
         run: loadWithdrawals
       },
+       {
+  name: "Live Agent Profit Balances",
+  run: loadAgentProfitBalances
+},
       {
         name: "Agent Rankings",
         run: loadAgentRankings
