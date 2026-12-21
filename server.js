@@ -4940,12 +4940,39 @@ app.get("/owner/stats", requireOwner, async (req, res) => {
           0
         ) AS "totalAgentProfit",
 
+                -- KIELMEN PROFIT FROM ALL SUCCESSFUL DATA PURCHASES
         COALESCE(
           SUM(
             CASE
               WHEN LOWER(TRIM(COALESCE(status, ''))) = 'paid'
-                AND agent_id IS NOT NULL
-                AND agent_base_price IS NOT NULL
+                AND supplier_cost IS NOT NULL
+                AND supplier_reference IS NOT NULL
+                AND LOWER(TRIM(COALESCE(delivery_status, '')))
+                  IN (
+                    'processing',
+                    'delivered',
+                    'completed',
+                    'success',
+                    'successful'
+                  )
+              THEN
+                CASE
+                  WHEN agent_id IS NOT NULL
+                    THEN agent_base_price - supplier_cost
+                  ELSE amount - supplier_cost
+                END
+              ELSE 0
+            END
+          ),
+          0
+        ) AS "totalKielmenOrderProfit",
+
+        -- KIELMEN PROFIT FROM TODAY'S SUCCESSFUL DATA PURCHASES
+        COALESCE(
+          SUM(
+            CASE
+              WHEN LOWER(TRIM(COALESCE(status, ''))) = 'paid'
+                AND supplier_cost IS NOT NULL
                 AND supplier_reference IS NOT NULL
                 AND LOWER(TRIM(COALESCE(delivery_status, '')))
                   IN (
@@ -4958,16 +4985,40 @@ app.get("/owner/stats", requireOwner, async (req, res) => {
                 AND created_at >=
                   (date_trunc('day', NOW() AT TIME ZONE 'Africa/Accra')
                     AT TIME ZONE 'Africa/Accra')
-              THEN amount - agent_base_price
+              THEN
+                CASE
+                  WHEN agent_id IS NOT NULL
+                    THEN agent_base_price - supplier_cost
+                  ELSE amount - supplier_cost
+                END
               ELSE 0
             END
           ),
           0
-        ) AS "todayAgentProfit"
+        ) AS "todayKielmenOrderProfit"
 
       FROM orders
     `);
+    // KIELMEN PROFIT FROM SUCCESSFUL AGENT WALLET DEPOSIT FEES
+    const depositProfitResult = await pool.query(`
+      SELECT
+        COALESCE(
+          SUM(fee_amount),
+          0
+        ) AS "totalDepositFees",
 
+        COALESCE(
+          SUM(fee_amount) FILTER (
+            WHERE credited_at >=
+              (date_trunc('day', NOW() AT TIME ZONE 'Africa/Accra')
+                AT TIME ZONE 'Africa/Accra')
+          ),
+          0
+        ) AS "todayDepositFees"
+
+      FROM agent_wallet_deposits
+      WHERE LOWER(TRIM(COALESCE(status, ''))) = 'successful'
+    `);
     const agentResult = await pool.query(`
       SELECT
         COUNT(*)::int AS "registeredAgents",
@@ -5001,9 +5052,18 @@ app.get("/owner/stats", requireOwner, async (req, res) => {
       WHERE LOWER(TRIM(COALESCE(status, ''))) = 'pending'
     `);
 
-    const stats = result.rows[0];
+        const stats = result.rows[0];
+    const depositProfit = depositProfitResult.rows[0];
     const agents = agentResult.rows[0];
     const withdrawals = withdrawalResult.rows[0];
+
+    const totalKielmenProfit =
+      Number(stats.totalKielmenOrderProfit) +
+      Number(depositProfit.totalDepositFees);
+
+    const todayKielmenProfit =
+      Number(stats.todayKielmenOrderProfit) +
+      Number(depositProfit.todayDepositFees);
 
     res.json({
   success: true,
@@ -5014,15 +5074,12 @@ app.get("/owner/stats", requireOwner, async (req, res) => {
   totalRevenue: Number(stats.totalSales),
   totalSales: Number(stats.totalSales),
 
-  // This is estimated agent margin, not net business profit.
-  totalAgentProfit: Number(stats.totalAgentProfit),
-  totalProfit: Number(stats.totalAgentProfit),
+    // KIELMEN'S ACTUAL BUSINESS PROFIT
+  totalProfit: totalKielmenProfit,
+  todayProfit: todayKielmenProfit,
 
+  // Keep revenue separate from profit.
   todaySales: Number(stats.todaySales),
-  todayAgentProfit: Number(stats.todayAgentProfit),
-
-  // Match the frontend field name.
-  todayAgentMargin: Number(stats.todayAgentProfit),
 
   totalOrders: Number(stats.totalOrders),
   paidOrders: Number(stats.paidOrders),
