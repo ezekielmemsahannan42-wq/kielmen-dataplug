@@ -2734,20 +2734,47 @@
         } catch (_) {}
       }
 
-      document.addEventListener("click", function (event) {
-        const navButton = event.target.closest(".owner-nav .nav-link[data-page]");
-        if (navButton) {
-          event.preventDefault();
-          goToPage(navButton.dataset.page);
-          return;
-        }
+      
+document.querySelectorAll(
+  ".owner-nav .nav-link[data-page]"
+).forEach(button => {
 
-        const pageButton = event.target.closest("[data-go-page]");
-        if (pageButton) {
-          event.preventDefault();
-          goToPage(pageButton.dataset.goPage);
-        }
-      });
+  button.addEventListener("click", function(event) {
+
+    event.preventDefault();
+    event.stopPropagation();
+
+    const pageId = this.getAttribute("data-page");
+
+    if (!pageId || !pageTitles[pageId]) {
+      console.error("Invalid navigation page:", pageId);
+      return;
+    }
+
+    goToPage(pageId);
+
+    console.log("Owner dashboard opened:", pageId);
+
+  });
+
+});
+
+document.querySelectorAll("[data-go-page]").forEach(button => {
+
+  button.addEventListener("click", function(event) {
+
+    event.preventDefault();
+
+    const pageId = this.getAttribute("data-go-page");
+
+    if (pageId && pageTitles[pageId]) {
+      goToPage(pageId);
+    }
+
+  });
+
+});
+
 
       const menuButton = $("mobileMenuButton");
       if (menuButton) {
