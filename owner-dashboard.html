@@ -1587,111 +1587,7 @@
               </ul>
             </div>
           </section>
-      <!-- LIVE AGENT PROFIT AND WITHDRAWAL BALANCES -->
-<section class="panel" id="liveAgentProfitSection">
-
-  <div class="panel-header">
-    <div>
-      <h3>Live Agent Profit & Withdrawal Balances</h3>
-      <p>
-        Individual agent earnings and available withdrawal balances.
-        Automatically refreshed.
-      </p>
-    </div>
-
-    <span class="status status-success">
-      LIVE
-    </span>
-  </div>
-
-  <div class="card-grid">
-
-    <div class="stat-card">
-      <div class="stat-label">
-        Total Agent Profit
-      </div>
-      <div class="stat-value" id="liveTotalAgentProfit">
-        GH₵0.00
-      </div>
-    </div>
-
-    <div class="stat-card">
-      <div class="stat-label">
-        Total Available for Withdrawal
-      </div>
-      <div class="stat-value" id="liveAvailableAgentProfit">
-        GH₵0.00
-      </div>
-    </div>
-
-    <div class="stat-card">
-      <div class="stat-label">
-        Total Paid Withdrawals
-      </div>
-      <div class="stat-value" id="liveAgentProfitPaid">
-        GH₵0.00
-      </div>
-    </div>
-
-    <div class="stat-card">
-      <div class="stat-label">
-        Pending / Approved Withdrawals
-      </div>
-      <div class="stat-value" id="liveAgentProfitPending">
-        GH₵0.00
-      </div>
-    </div>
-
-  </div>
-
-  <div class="panel">
-
-    <div class="panel-header">
-      <div>
-        <h3>Individual Agent Balances</h3>
-        <p>
-          Each agent's name, profit, withdrawals and remaining
-          available balance.
-        </p>
-      </div>
-    </div>
-
-    <div class="table-wrap">
-      <table>
-
-        <thead>
-          <tr>
-            <th>Agent Name / Business</th>
-            <th>Agent Code</th>
-            <th>Total Profit</th>
-            <th>Paid Withdrawals</th>
-            <th>Pending / Approved</th>
-            <th>Available Withdrawal</th>
-            <th>Recent Profit References</th>
-          </tr>
-        </thead>
-
-        <tbody id="liveAgentProfitBalancesBody">
-          <tr>
-            <td colspan="7">
-              Loading live agent balances...
-            </td>
-          </tr>
-        </tbody>
-
-      </table>
-    </div>
-
-    <p
-      class="small muted"
-      id="liveAgentProfitUpdated"
-    >
-      Waiting for live balance update...
-    </p>
-
-  </div>
-
-</section>    
+        
 
           <!-- REVENUE AND PROFIT -->
 <section class="page-section" id="revenueManagement">
@@ -1799,6 +1695,101 @@
       </table>
     </div>
   </div>
+  
+<!-- LIVE AGENT PROFIT AND WITHDRAWAL BALANCES -->
+<div class="panel" id="liveAgentProfitSection">
+
+  <div class="panel-header">
+    <div>
+      <h3>Live Agent Profit & Withdrawal Balances</h3>
+      <p>
+        Individual agent earnings and available withdrawal balances.
+        Automatically refreshed.
+      </p>
+    </div>
+
+    <span class="status status-success">LIVE</span>
+  </div>
+
+  <div class="card-grid">
+
+    <div class="stat-card">
+      <div class="stat-label">Total Agent Profit</div>
+      <div class="stat-value" id="liveTotalAgentProfit">
+        GH₵0.00
+      </div>
+    </div>
+
+    <div class="stat-card">
+      <div class="stat-label">Total Available for Withdrawal</div>
+      <div class="stat-value" id="liveAvailableAgentProfit">
+        GH₵0.00
+      </div>
+    </div>
+
+    <div class="stat-card">
+      <div class="stat-label">Total Paid Withdrawals</div>
+      <div class="stat-value" id="liveAgentProfitPaid">
+        GH₵0.00
+      </div>
+    </div>
+
+    <div class="stat-card">
+      <div class="stat-label">Pending / Approved Withdrawals</div>
+      <div class="stat-value" id="liveAgentProfitPending">
+        GH₵0.00
+      </div>
+    </div>
+
+  </div>
+
+  <div class="panel">
+
+    <div class="panel-header">
+      <div>
+        <h3>Individual Agent Balances</h3>
+        <p>
+          Each agent's name, profit, withdrawals and remaining
+          available balance.
+        </p>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Agent Name / Business</th>
+            <th>Agent Code</th>
+            <th>Total Profit</th>
+            <th>Paid Withdrawals</th>
+            <th>Pending / Approved</th>
+            <th>Available Withdrawal</th>
+            <th>Recent Profit References</th>
+          </tr>
+        </thead>
+
+        <tbody id="liveAgentProfitBalancesBody">
+          <tr>
+            <td colspan="7">
+              Loading live agent balances...
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p
+      class="small muted"
+      id="liveAgentProfitUpdated"
+    >
+      Waiting for live balance update...
+    </p>
+
+  </div>
+
+</div>
+
 
 
   </section>
