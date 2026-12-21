@@ -4290,14 +4290,17 @@ app.get(
             0
           ) AS available_withdrawal,
 
-          COALESCE(r.references, '[]'::json) AS references
+          COALESCE(r.order_references, '[]'::json)
+            AS order_references
 
         FROM agents a
 
-        LEFT JOIN LATERAL (
+                LEFT JOIN LATERAL (
           SELECT
-            SUM(o.agent_base_price - o.supplier_cost)
-              AS total_profit,
+            COALESCE(
+              SUM(o.amount - o.agent_base_price),
+              0
+            ) AS total_profit,
 
             COUNT(*)::int AS transaction_count
 
@@ -4306,17 +4309,31 @@ app.get(
           WHERE o.agent_id = a.id
             AND LOWER(TRIM(COALESCE(o.status, ''))) = 'paid'
             AND o.agent_base_price IS NOT NULL
-            AND o.supplier_cost IS NOT NULL
+            AND o.supplier_reference IS NOT NULL
+            AND LOWER(TRIM(COALESCE(o.delivery_status, '')))
+              IN (
+                'processing',
+                'delivered',
+                'completed',
+                'success',
+                'successful'
+              )
         ) p ON TRUE
 
         LEFT JOIN LATERAL (
           SELECT
-            SUM(amount) FILTER (
-              WHERE LOWER(TRIM(status)) = 'paid'
+            COALESCE(
+              SUM(amount) FILTER (
+                WHERE LOWER(TRIM(status)) = 'paid'
+              ),
+              0
             ) AS total_paid,
 
-            SUM(amount) FILTER (
-              WHERE LOWER(TRIM(status)) IN ('pending', 'approved')
+            COALESCE(
+              SUM(amount) FILTER (
+                WHERE LOWER(TRIM(status)) IN ('pending', 'approved')
+              ),
+              0
             ) AS pending_amount
 
           FROM agent_withdrawals
@@ -4337,7 +4354,7 @@ app.get(
           FROM (
             SELECT
               reference,
-              agent_base_price - supplier_cost AS profit,
+              amount - agent_base_price AS profit,
               created_at
 
             FROM orders
@@ -4345,7 +4362,15 @@ app.get(
             WHERE agent_id = a.id
               AND LOWER(TRIM(COALESCE(status, ''))) = 'paid'
               AND agent_base_price IS NOT NULL
-              AND supplier_cost IS NOT NULL
+              AND supplier_reference IS NOT NULL
+              AND LOWER(TRIM(COALESCE(delivery_status, '')))
+                IN (
+                  'processing',
+                  'delivered',
+                  'completed',
+                  'success',
+                  'successful'
+                )
 
             ORDER BY created_at DESC
             LIMIT 10
@@ -4357,16 +4382,22 @@ app.get(
 
       const agents = result.rows.map(agent => ({
         ...agent,
+
         total_profit: Number(agent.total_profit || 0),
+
         total_paid: Number(agent.total_paid || 0),
+
         pending_amount: Number(agent.pending_amount || 0),
+
         available_withdrawal: Number(
           agent.available_withdrawal || 0
         ),
+
         transaction_count: Number(
           agent.transaction_count || 0
         ),
-        references: agent.references || []
+
+        references: agent.order_references || []
       }));
 
       res.json({
@@ -4375,19 +4406,23 @@ app.get(
 
         totals: {
           total_profit: agents.reduce(
-            (sum, agent) => sum + agent.total_profit, 0
+            (sum, agent) => sum + agent.total_profit,
+            0
           ),
 
           total_paid: agents.reduce(
-            (sum, agent) => sum + agent.total_paid, 0
+            (sum, agent) => sum + agent.total_paid,
+            0
           ),
 
           pending_amount: agents.reduce(
-            (sum, agent) => sum + agent.pending_amount, 0
+            (sum, agent) => sum + agent.pending_amount,
+            0
           ),
 
           available_withdrawal: agents.reduce(
-            (sum, agent) => sum + agent.available_withdrawal, 0
+            (sum, agent) => sum + agent.available_withdrawal,
+            0
           )
         }
       });
