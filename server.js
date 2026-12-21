@@ -4349,7 +4349,7 @@ app.get(
                 'created_at', recent.created_at
               )
               ORDER BY recent.created_at DESC
-            ) AS references
+                        ) AS order_references
 
           FROM (
             SELECT
