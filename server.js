@@ -6831,12 +6831,7 @@ app.get(
           FROM orders
 
           WHERE
-            (created_at AT TIME ZONE 'Africa/Accra')::date
-              >= (
-                (NOW() AT TIME ZONE 'Africa/Accra')::date - 29
-              )
-
-            AND LOWER(TRIM(COALESCE(status, ''))) = 'paid'
+  LOWER(TRIM(COALESCE(status, ''))) = 'paid'
 
             AND supplier_reference IS NOT NULL
 
@@ -6864,14 +6859,8 @@ app.get(
           FROM agent_wallet_deposits
 
           WHERE
-            credited_at IS NOT NULL
-
-            AND (credited_at AT TIME ZONE 'Africa/Accra')::date
-              >= (
-                (NOW() AT TIME ZONE 'Africa/Accra')::date - 29
-              )
-
-            AND LOWER(TRIM(COALESCE(status, ''))) = 'successful'
+  credited_at IS NOT NULL
+  AND LOWER(TRIM(COALESCE(status, ''))) = 'successful'
 
           GROUP BY report_date
         )
