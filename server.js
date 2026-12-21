@@ -4261,6 +4261,152 @@ app.patch(
   }
 );
 
+// ============================================================
+// OWNER: LIVE AGENT PROFIT AND AVAILABLE WITHDRAWALS
+// ============================================================
+
+app.get(
+  "/owner/agent-profit-balances",
+  requireOwner,
+  async (req, res) => {
+    try {
+      const result = await pool.query(`
+        SELECT
+          a.id AS agent_id,
+          a.agent_code,
+          a.full_name,
+          a.business_name,
+
+          COALESCE(p.total_profit, 0) AS total_profit,
+          COALESCE(p.transaction_count, 0) AS transaction_count,
+
+          COALESCE(w.total_paid, 0) AS total_paid,
+          COALESCE(w.pending_amount, 0) AS pending_amount,
+
+          GREATEST(
+            COALESCE(p.total_profit, 0)
+            - COALESCE(w.total_paid, 0)
+            - COALESCE(w.pending_amount, 0),
+            0
+          ) AS available_withdrawal,
+
+          COALESCE(r.references, '[]'::json) AS references
+
+        FROM agents a
+
+        LEFT JOIN LATERAL (
+          SELECT
+            SUM(o.agent_base_price - o.supplier_cost)
+              AS total_profit,
+
+            COUNT(*)::int AS transaction_count
+
+          FROM orders o
+
+          WHERE o.agent_id = a.id
+            AND LOWER(TRIM(COALESCE(o.status, ''))) = 'paid'
+            AND o.agent_base_price IS NOT NULL
+            AND o.supplier_cost IS NOT NULL
+        ) p ON TRUE
+
+        LEFT JOIN LATERAL (
+          SELECT
+            SUM(amount) FILTER (
+              WHERE LOWER(TRIM(status)) = 'paid'
+            ) AS total_paid,
+
+            SUM(amount) FILTER (
+              WHERE LOWER(TRIM(status)) IN ('pending', 'approved')
+            ) AS pending_amount
+
+          FROM agent_withdrawals
+          WHERE agent_id = a.id
+        ) w ON TRUE
+
+        LEFT JOIN LATERAL (
+          SELECT
+            json_agg(
+              json_build_object(
+                'reference', recent.reference,
+                'profit', recent.profit,
+                'created_at', recent.created_at
+              )
+              ORDER BY recent.created_at DESC
+            ) AS references
+
+          FROM (
+            SELECT
+              reference,
+              agent_base_price - supplier_cost AS profit,
+              created_at
+
+            FROM orders
+
+            WHERE agent_id = a.id
+              AND LOWER(TRIM(COALESCE(status, ''))) = 'paid'
+              AND agent_base_price IS NOT NULL
+              AND supplier_cost IS NOT NULL
+
+            ORDER BY created_at DESC
+            LIMIT 10
+          ) recent
+        ) r ON TRUE
+
+        ORDER BY available_withdrawal DESC, a.id ASC
+      `);
+
+      const agents = result.rows.map(agent => ({
+        ...agent,
+        total_profit: Number(agent.total_profit || 0),
+        total_paid: Number(agent.total_paid || 0),
+        pending_amount: Number(agent.pending_amount || 0),
+        available_withdrawal: Number(
+          agent.available_withdrawal || 0
+        ),
+        transaction_count: Number(
+          agent.transaction_count || 0
+        ),
+        references: agent.references || []
+      }));
+
+      res.json({
+        success: true,
+        agents,
+
+        totals: {
+          total_profit: agents.reduce(
+            (sum, agent) => sum + agent.total_profit, 0
+          ),
+
+          total_paid: agents.reduce(
+            (sum, agent) => sum + agent.total_paid, 0
+          ),
+
+          pending_amount: agents.reduce(
+            (sum, agent) => sum + agent.pending_amount, 0
+          ),
+
+          available_withdrawal: agents.reduce(
+            (sum, agent) => sum + agent.available_withdrawal, 0
+          )
+        }
+      });
+
+    } catch (error) {
+      console.error(
+        "Live agent profit balances error:",
+        error
+      );
+
+      res.status(500).json({
+        success: false,
+        message: "Could not load agent profit balances."
+      });
+    }
+  }
+);
+
+
 app.get(
   "/owner/withdrawals",
   requireOwner,
