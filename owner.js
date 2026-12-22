@@ -4759,7 +4759,7 @@ if (
   /* WEBSITE SETTINGS */
 
   initializeWebsiteSettings();
-   initializeStoreAppearance();
+   
 
   /* SMS CAMPAIGN */
 
