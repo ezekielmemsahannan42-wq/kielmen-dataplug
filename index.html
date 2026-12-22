@@ -74,21 +74,27 @@
   }
 }
 
+
+/* COLOURFUL CHRISTMAS FALLING DECORATIONS */
 .christmas-snow {
   position: fixed;
-  top: -20px;
+  top: -40px;
   z-index: 99999;
   pointer-events: none;
-  color: white;
-  text-shadow: 0 0 8px #00eaff;
   animation: snowFall linear infinite;
+  will-change: transform;
+  filter: drop-shadow(0 0 5px gold);
 }
 
 @keyframes snowFall {
-  to {
+  0% {
+    transform: translateY(-5vh) rotate(0deg);
+  }
+  100% {
     transform: translateY(110vh) rotate(360deg);
   }
 }
+
     
 /* =========================================
    KIELMEN 636 CHRISTMAS PACKAGE DESIGN
@@ -874,21 +880,44 @@
 <!-- JAVASCRIPT -->
 <script src="script.js?v=12" defer></script>
 <script src="kielmen-ai.js?v=3" defer></script>
-    <script>
+    
+<script>
 (function () {
-  for (let i = 0; i < 35; i++) {
-    const snow = document.createElement("div");
-    snow.className = "christmas-snow";
-    snow.textContent = "❄";
+  if (window.kielmenChristmasEffectsLoaded) return;
+  window.kielmenChristmasEffectsLoaded = true;
 
-    snow.style.left = Math.random() * 100 + "vw";
-    snow.style.fontSize = (10 + Math.random() * 18) + "px";
-    snow.style.animationDuration = (5 + Math.random() * 8) + "s";
-    snow.style.animationDelay = Math.random() * 8 + "s";
+  const decorations = [
+    "🎄", "✨", "🎊", "🎉",
+    "🎈", "❄️", "⭐", "🔔"
+  ];
 
-    document.body.appendChild(snow);
+  const colours = [
+    "#ff3030",
+    "#00e84a",
+    "#ffd700",
+    "#168bff",
+    "#ff45d4",
+    "#ffffff"
+  ];
+
+  for (let i = 0; i < 40; i++) {
+    const item = document.createElement("div");
+
+    item.className = "christmas-snow";
+    item.textContent =
+      decorations[Math.floor(Math.random() * decorations.length)];
+
+    item.style.left = Math.random() * 100 + "vw";
+    item.style.fontSize = (16 + Math.random() * 18) + "px";
+    item.style.color =
+      colours[Math.floor(Math.random() * colours.length)];
+    item.style.animationDuration = (6 + Math.random() * 9) + "s";
+    item.style.animationDelay = Math.random() * 9 + "s";
+
+    document.body.appendChild(item);
   }
 })();
 </script>
+
 </body>
 </html>
