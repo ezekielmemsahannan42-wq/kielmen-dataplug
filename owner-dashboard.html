@@ -2652,7 +2652,8 @@
           </section>
 
          
-          <section class="page-section" id="storeAppearance">
+          
+<section class="page-section" id="storeAppearance">
   <div class="section-header">
     <h2>🎄 Store Appearance</h2>
     <p>Manage Christmas display settings for your public and agent stores.</p>
@@ -2660,9 +2661,39 @@
 
   <div class="card">
     <h3>Christmas Display</h3>
-    <p>Store appearance controls will be connected here.</p>
+
+    <label>
+      <input type="checkbox" id="christmasEnabled">
+      Enable Christmas display
+    </label>
+
+    <br><br>
+
+    <label for="christmasImage">Upload Christmas Image</label>
+    <input type="file" id="christmasImage" accept="image/jpeg,image/png,image/webp">
+
+    <br><br>
+
+    <label>
+      <input type="checkbox" id="musicEnabled">
+      Enable background music
+    </label>
+
+    <br><br>
+
+    <label for="christmasMusic">Upload Christmas Music</label>
+    <input type="file" id="christmasMusic" accept="audio/mpeg,audio/mp3,audio/wav,audio/ogg">
+
+    <br><br>
+
+    <button type="button" id="saveStoreAppearance">
+      💾 Save Store Appearance
+    </button>
+
+    <p id="storeAppearanceStatus"></p>
   </div>
-          </section>
+</section>
+
           <div class="footer-note">
             © <span id="footerYear"></span> Kielmen 636 Dataplug · Owner Dashboard
           </div>
