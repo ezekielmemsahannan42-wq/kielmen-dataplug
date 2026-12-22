@@ -4908,6 +4908,195 @@ app.put(
 );
 
 
+
+
+/* =========================================
+   STORE APPEARANCE API
+========================================= */
+
+// OWNER: LOAD STORE APPEARANCE
+app.get(
+  "/owner/store-appearance",
+  requireOwner,
+  async (_req, res) => {
+    try {
+      const result = await pool.query(`
+        SELECT
+          christmas_enabled,
+          music_enabled
+        FROM store_appearance
+        WHERE id = 1
+      `);
+
+      const row = result.rows[0];
+
+      return res.json({
+        success: true,
+        settings: {
+          christmasEnabled: row.christmas_enabled,
+          musicEnabled: row.music_enabled
+        }
+      });
+
+    } catch (error) {
+      console.error("Load store appearance:", error.message);
+
+      return res.status(500).json({
+        success: false,
+        message: "Could not load store appearance."
+      });
+    }
+  }
+);
+
+// OWNER: SAVE STORE APPEARANCE
+app.put(
+  "/owner/store-appearance",
+  requireOwner,
+  async (req, res) => {
+    try {
+      const body = req.body || {};
+
+      const christmasEnabled =
+        body.christmasEnabled === true;
+
+      const musicEnabled =
+        body.musicEnabled === true;
+
+      const imageData = body.imageData || null;
+      const musicData = body.musicData || null;
+
+      const imageType = body.imageType || null;
+      const musicType = body.musicType || null;
+
+      function decodeFile(data, type, allowedTypes) {
+        if (!data) return null;
+
+        if (
+          typeof data !== "string" ||
+          !allowedTypes.includes(type) ||
+          data.length > 6 * 1024 * 1024
+        ) {
+          throw new Error("Invalid or oversized uploaded file.");
+        }
+
+        const prefix = `data:${type};base64,`;
+
+        if (!data.startsWith(prefix)) {
+          throw new Error("Invalid uploaded file format.");
+        }
+
+        return Buffer.from(data.slice(prefix.length), "base64");
+      }
+
+      const imageBuffer = decodeFile(
+        imageData,
+        imageType,
+        ["image/jpeg", "image/png", "image/webp"]
+      );
+
+      const musicBuffer = decodeFile(
+        musicData,
+        musicType,
+        ["audio/mpeg", "audio/mp3", "audio/wav", "audio/ogg"]
+      );
+
+      await pool.query(
+        `
+          UPDATE store_appearance
+          SET
+            christmas_enabled = $1,
+            music_enabled = $2,
+            image_data = CASE
+              WHEN $3::boolean THEN $4::bytea
+              ELSE image_data
+            END,
+            image_type = CASE
+              WHEN $3::boolean THEN $5
+              ELSE image_type
+            END,
+            music_data = CASE
+              WHEN $6::boolean THEN $7::bytea
+              ELSE music_data
+            END,
+            music_type = CASE
+              WHEN $6::boolean THEN $8
+              ELSE music_type
+            END,
+            updated_at = NOW()
+          WHERE id = 1
+        `,
+        [
+          christmasEnabled,
+          musicEnabled,
+          !!imageBuffer,
+          imageBuffer,
+          imageType,
+          !!musicBuffer,
+          musicBuffer,
+          musicType
+        ]
+      );
+
+      return res.json({
+        success: true,
+        message: "Store appearance saved successfully."
+      });
+
+    } catch (error) {
+      console.error("Save store appearance:", error.message);
+
+      return res.status(400).json({
+        success: false,
+        message: error.message || "Could not save store appearance."
+      });
+    }
+  }
+);
+
+// PUBLIC: GET STORE APPEARANCE MEDIA
+app.get(
+  "/store-appearance",
+  async (_req, res) => {
+    try {
+      const result = await pool.query(`
+        SELECT
+          christmas_enabled,
+          music_enabled,
+          image_data,
+          image_type,
+          music_data,
+          music_type
+        FROM store_appearance
+        WHERE id = 1
+      `);
+
+      const row = result.rows[0];
+
+      return res.json({
+        success: true,
+        settings: {
+          christmasEnabled: row.christmas_enabled,
+          musicEnabled: row.music_enabled,
+          image: row.image_data
+            ? `data:${row.image_type};base64,${row.image_data.toString("base64")}`
+            : null,
+          music: row.music_data
+            ? `data:${row.music_type};base64,${row.music_data.toString("base64")}`
+            : null
+        }
+      });
+
+    } catch (error) {
+      console.error("Public store appearance:", error.message);
+
+      return res.status(500).json({
+        success: false,
+        message: "Could not load store appearance."
+      });
+    }
+  }
+);
 // ============================================================
 // NEW OWNER DASHBOARD ROUTES
 // ============================================================
