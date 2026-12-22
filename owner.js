@@ -4100,6 +4100,111 @@ async function logoutOwner() {
    EVENT LISTENERS
 ========================================= */
 
+
+async function initializeStoreAppearance() {
+  const christmasEnabled = byId("christmasEnabled");
+  const musicEnabled = byId("musicEnabled");
+  const imageInput = byId("christmasImage");
+  const musicInput = byId("christmasMusic");
+  const saveButton = byId("saveStoreAppearance");
+  const status = byId("storeAppearanceStatus");
+
+  if (!christmasEnabled || !musicEnabled || !saveButton) {
+    return;
+  }
+
+  const readFile = file => new Promise((resolve, reject) => {
+    if (!file) return resolve(null);
+
+    if (file.size > 4 * 1024 * 1024) {
+      return reject(new Error("Each file must be 4 MB or smaller."));
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(new Error("Could not read uploaded file."));
+    reader.readAsDataURL(file);
+  });
+
+  async function loadSettings() {
+    const response = await fetch(
+      OWNER_API + "/owner/store-appearance",
+      {
+        headers: {
+          Authorization: "Bearer " + ownerToken
+        }
+      }
+    );
+
+    const result = await response.json();
+
+    if (!response.ok || !result.success) {
+      throw new Error(result.message || "Could not load appearance settings.");
+    }
+
+    christmasEnabled.checked = result.settings.christmasEnabled;
+    musicEnabled.checked = result.settings.musicEnabled;
+  }
+
+  if (!saveButton.dataset.ownerBound) {
+    saveButton.dataset.ownerBound = "true";
+
+    saveButton.addEventListener("click", async () => {
+      try {
+        saveButton.disabled = true;
+        status.textContent = "Saving...";
+
+        const image = imageInput.files[0] || null;
+        const music = musicInput.files[0] || null;
+
+        const imageData = await readFile(image);
+        const musicData = await readFile(music);
+
+        const response = await fetch(
+          OWNER_API + "/owner/store-appearance",
+          {
+            method: "PUT",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: "Bearer " + ownerToken
+            },
+            body: JSON.stringify({
+              christmasEnabled: christmasEnabled.checked,
+              musicEnabled: musicEnabled.checked,
+              imageData,
+              imageType: image ? image.type : null,
+              musicData,
+              musicType: music ? music.type : null
+            })
+          }
+        );
+
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+          throw new Error(result.message || "Could not save settings.");
+        }
+
+        imageInput.value = "";
+        musicInput.value = "";
+        status.textContent = "Store appearance saved successfully.";
+
+      } catch (error) {
+        status.textContent = error.message;
+
+      } finally {
+        saveButton.disabled = false;
+      }
+    });
+  }
+
+  try {
+    await loadSettings();
+  } catch (error) {
+    status.textContent = error.message;
+  }
+}
+
 function initializeOwnerDashboard() {
   hideDashboard();
 
@@ -4759,7 +4864,7 @@ if (
   /* WEBSITE SETTINGS */
 
   initializeWebsiteSettings();
-   
+   initializeStoreAppearance();
 
   /* SMS CAMPAIGN */
 
