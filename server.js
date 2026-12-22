@@ -111,7 +111,7 @@ app.use(
 
 app.use(
   express.json({
-    limit: "30kb",
+    limit: "12mb",
     verify: (req, res, buffer) => {
       req.rawBody = Buffer.from(buffer);
     }
@@ -780,6 +780,30 @@ async function createWebsiteSettingsTable() {
 
   await pool.query(`
     INSERT INTO website_settings (id)
+    VALUES (1)
+    ON CONFLICT (id) DO NOTHING
+  `);
+}
+// ============================================================
+// GLOBAL STORE APPEARANCE
+// ============================================================
+
+async function createStoreAppearanceTable() {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS store_appearance (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      christmas_enabled BOOLEAN NOT NULL DEFAULT FALSE,
+      music_enabled BOOLEAN NOT NULL DEFAULT FALSE,
+      image_data BYTEA,
+      image_type VARCHAR(100),
+      music_data BYTEA,
+      music_type VARCHAR(100),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
+
+  await pool.query(`
+    INSERT INTO store_appearance (id)
     VALUES (1)
     ON CONFLICT (id) DO NOTHING
   `);
@@ -9375,6 +9399,7 @@ console.log("Kielmen starter knowledge loaded.");
 await createOrdersTable();
 await createPasswordResetTable();
 await createWebsiteSettingsTable();
+    await createStoreAppearanceTable();
 
 await smsSystem.initSmsTables(pool);
 
