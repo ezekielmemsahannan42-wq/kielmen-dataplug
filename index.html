@@ -29,6 +29,24 @@
 <!-- STYLESHEET -->
 <link rel="stylesheet" href="style.css?v=12">
 
+<style>
+.christmas-message {
+  background: linear-gradient(90deg, #b30000, #087a35, #b30000);
+  color: white;
+  text-align: center;
+  padding: 13px 8px;
+  font-size: 16px;
+  font-weight: bold;
+  border-radius: 10px;
+  margin: 10px;
+  animation: christmasBlink 1s infinite;
+}
+
+@keyframes christmasBlink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+</style>
 </head><body><!-- =========================================
      HEADER AND NAVIGATION
 ========================================== -->
@@ -697,5 +715,8 @@
 <!-- JAVASCRIPT -->
 <script src="script.js?v=12" defer></script>
 <script src="kielmen-ai.js?v=3" defer></script>
+    <div class="christmas-message">
+  🎄✨ MERRY CHRISTMAS FROM KIELMEN 636 DATAPLUG! ✨🎅
+    </div>
 </body>
 </html>
