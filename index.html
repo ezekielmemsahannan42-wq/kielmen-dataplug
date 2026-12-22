@@ -90,6 +90,96 @@
     transform: translateY(110vh) rotate(360deg);
   }
 }
+    
+/* =========================================
+   KIELMEN CHRISTMAS PACKAGE LIGHTS
+========================================= */
+
+@property --christmas-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
+.bundle {
+  position: relative;
+  isolation: isolate;
+  border: 3px solid transparent !important;
+  border-radius: 15px !important;
+  background:
+    linear-gradient(#ffffff, #ffffff) padding-box,
+    conic-gradient(
+      from var(--christmas-angle),
+      red,
+      gold,
+      lime,
+      cyan,
+      blue,
+      magenta,
+      red
+    ) border-box !important;
+  animation:
+    christmasBorderMove 4s linear infinite,
+    christmasPackageGlow 1.5s ease-in-out infinite alternate;
+}
+
+@keyframes christmasBorderMove {
+  to {
+    --christmas-angle: 360deg;
+  }
+}
+
+@keyframes christmasPackageGlow {
+  from {
+    box-shadow: 0 0 5px red;
+  }
+  to {
+    box-shadow: 0 0 18px gold, 0 0 24px green;
+  }
+}
+
+/* =========================================
+   FULL WEBSITE MOVING CHRISTMAS BORDER
+========================================= */
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 99990;
+  pointer-events: none;
+  padding: 4px;
+  background: conic-gradient(
+    red,
+    gold,
+    lime,
+    cyan,
+    blue,
+    magenta,
+    red
+  );
+  animation: christmasFrameMove 5s linear infinite;
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}
+
+@keyframes christmasFrameMove {
+  to {
+    filter: hue-rotate(360deg);
+  }
+}
+
+/* Keep the website usable */
+@media (prefers-reduced-motion: reduce) {
+  .bundle,
+  body::before {
+    animation: none !important;
+  }
+}
+
 </style>
 </head><body><!-- =========================================
      HEADER AND NAVIGATION
@@ -759,14 +849,7 @@
 <!-- JAVASCRIPT -->
 <script src="script.js?v=12" defer></script>
 <script src="kielmen-ai.js?v=3" defer></script>
-    <div class="christmas-message">
-  🎄✨ MERRY CHRISTMAS FROM KIELMEN 636 DATAPLUG! ✨🎅
-    </div>
-    <div class="christmas-banner">
-  🎄✨ MERRY CHRISTMAS FROM KIELMEN 636 DATAPLUG! ✨🎅
-</div>
-
-<script>
+    <script>
 (function () {
   for (let i = 0; i < 35; i++) {
     const snow = document.createElement("div");
