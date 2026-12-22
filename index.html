@@ -46,7 +46,6 @@
   0%, 100% { opacity: 1; }
   50% { opacity: 0.35; }
 }
-    <style>
 .christmas-banner {
   background: linear-gradient(90deg, #a80000, #087a35, #a80000);
   color: white;
@@ -90,6 +89,122 @@
     transform: translateY(110vh) rotate(360deg);
   }
 }
+    
+/* =========================================
+   KIELMEN 636 CHRISTMAS PACKAGE DESIGN
+   Keeps the original package dimensions
+========================================= */
+
+@property --christmas-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
+/* PUBLIC AND AGENT PACKAGE BOXES */
+.bundle-card,
+.bundle {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border: 2px solid transparent !important;
+  border-radius: 14px !important;
+
+  background:
+    linear-gradient(#fff, #fff) padding-box,
+    conic-gradient(
+      from var(--christmas-angle),
+      #ff0000,
+      #ffd700,
+      #00ff44,
+      #00d9ff,
+      #244bff,
+      #ff00e6,
+      #ff0000
+    ) border-box !important;
+
+  animation:
+    christmasCardLights 5s linear infinite,
+    christmasCardGlow 1.5s ease-in-out infinite alternate;
+}
+
+/* LITTLE CHRISTMAS LIGHTS ALONG THE TOP */
+.bundle-card::before,
+.bundle::before {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 9px;
+  right: 9px;
+  height: 12px;
+  z-index: 0;
+  pointer-events: none;
+
+  background:
+    radial-gradient(circle at 5% 65%, #ff2222 0 3px, transparent 4px),
+    radial-gradient(circle at 18% 65%, #ffd700 0 3px, transparent 4px),
+    radial-gradient(circle at 31% 65%, #00e83c 0 3px, transparent 4px),
+    radial-gradient(circle at 44% 65%, #00d9ff 0 3px, transparent 4px),
+    radial-gradient(circle at 57% 65%, #ff00e6 0 3px, transparent 4px),
+    radial-gradient(circle at 70% 65%, #ffd700 0 3px, transparent 4px),
+    radial-gradient(circle at 83% 65%, #00e83c 0 3px, transparent 4px),
+    radial-gradient(circle at 96% 65%, #ff2222 0 3px, transparent 4px),
+    linear-gradient(
+      180deg,
+      transparent 42%,
+      #245b36 44%,
+      #245b36 53%,
+      transparent 55%
+    );
+
+  animation: christmasBulbTwinkle 1.2s infinite alternate;
+}
+
+/* Keep package text and buttons above the lights */
+.bundle-card > *,
+.bundle > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* Moving multicolour border */
+@keyframes christmasCardLights {
+  to {
+    --christmas-angle: 360deg;
+  }
+}
+
+/* Glowing Christmas effect */
+@keyframes christmasCardGlow {
+  from {
+    box-shadow: 0 0 4px #ff2222;
+  }
+  to {
+    box-shadow:
+      0 0 12px #ffd700,
+      0 0 17px #00e83c;
+  }
+}
+
+/* Bulbs gently shine */
+@keyframes christmasBulbTwinkle {
+  from {
+    filter: brightness(0.7);
+  }
+  to {
+    filter: brightness(1.8);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bundle-card,
+  .bundle,
+  .bundle-card::before,
+  .bundle::before {
+    animation: none !important;
+  }
+}
+
     </style>
 </head><body><!-- =========================================
      HEADER AND NAVIGATION
