@@ -2749,7 +2749,13 @@ if (document.readyState === "loading") {
     ) return;
 
     const audio = new Audio(settings.music);
-    audio.loop = true;
+audio.loop = true;
+audio.autoplay = true;
+audio.volume = 0.7;
+
+audio.play().catch(() => {
+  console.log("Browser requires user interaction before playing music.");
+});
     audio.preload = "none";
 
     const button = document.createElement("button");
