@@ -353,13 +353,30 @@
           return;
         }
 
-        // Use the same session-storage keys as the existing agent system.
-        sessionStorage.setItem("k636_agent_token", result.token);
+      // Save agent login details safely.
+try {
+  sessionStorage.setItem("k636_agent_token", result.token);
+  sessionStorage.setItem(
+    "k636_agent",
+    JSON.stringify(result.agent)
+  );
+} catch (storageError) {
+  console.error("Session storage error:", storageError);
 
-        sessionStorage.setItem(
-          "k636_agent",
-          JSON.stringify(result.agent)
-        );
+  try {
+    localStorage.setItem("k636_agent_token", result.token);
+    localStorage.setItem(
+      "k636_agent",
+      JSON.stringify(result.agent)
+    );
+  } catch (fallbackError) {
+    showMessage(
+      "Your browser is blocking storage. Please enable website storage and try again.",
+      "error"
+    );
+    return;
+  }
+    }
 
         showMessage(
           "Login successful. Opening your dashboard...",
