@@ -1595,7 +1595,7 @@ function displayAgent(){
 }
 
 async function agentLogout(){
-  const token=sessionStorage.getItem("k636_agent_token");
+  const token=getAgentToken();
 
   try{
     if(token){
