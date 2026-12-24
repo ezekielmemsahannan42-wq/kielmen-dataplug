@@ -353,29 +353,34 @@
           return;
         }
 
-      // Save agent login details safely.
+      // Save agent login details with a Safari-compatible fallback.
+let loginSaved = false;
+
 try {
   sessionStorage.setItem("k636_agent_token", result.token);
-  sessionStorage.setItem(
-    "k636_agent",
-    JSON.stringify(result.agent)
-  );
-} catch (storageError) {
-  console.error("Session storage error:", storageError);
+  sessionStorage.setItem("k636_agent", JSON.stringify(result.agent));
+  loginSaved = true;
+} catch (sessionError) {
+  console.warn("Session storage unavailable:", sessionError);
+}
 
+if (!loginSaved) {
   try {
     localStorage.setItem("k636_agent_token", result.token);
-    localStorage.setItem(
-      "k636_agent",
-      JSON.stringify(result.agent)
-    );
-  } catch (fallbackError) {
-    showMessage(
-      "Your browser is blocking storage. Please enable website storage and try again.",
-      "error"
-    );
-    return;
+    localStorage.setItem("k636_agent", JSON.stringify(result.agent));
+    loginSaved = true;
+  } catch (localError) {
+    console.error("Local storage unavailable:", localError);
   }
+}
+
+if (!loginSaved) {
+  showMessage(
+    "Your iPhone browser is blocking website storage. Enable cookies and website data in Safari settings, then try again.",
+    "error"
+  );
+  return;
+}
     }
 
         showMessage(
