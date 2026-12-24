@@ -1059,7 +1059,7 @@ function clearAgentSession(){
   }
 }
 async function apiRequest(path, options = {}) {
-  const token = sessionStorage.getItem("k636_agent_token");
+  const token = getAgentToken();
 
   const headers = {
     ...(options.headers || {})
@@ -1521,7 +1521,7 @@ if (method === "wallet") {
 
 /* AUTHENTICATION */
 async function verifyAgent(){
-  const token=sessionStorage.getItem("k636_agent_token");
+  const token=getAgentToken();
 
   if(!token){
     setMessage("Sign-in required","Please sign in with your approved agent account.",true);
@@ -1801,7 +1801,7 @@ async function savePrices(){
   const button=document.getElementById("savePricesButton");
   const message=document.getElementById("priceMessage");
 
-  if(!sessionStorage.getItem("k636_agent_token")){
+  if(!getAgentToken()){
     message.textContent="Your session has expired. Please sign in again.";
     return;
   }
@@ -2408,7 +2408,7 @@ async function loadWithdrawals(){
   const message=document.getElementById("withdrawMessage");
   const history=document.getElementById("withdrawalHistory");
 
-  if(!sessionStorage.getItem("k636_agent_token")){
+  if(!getAgentToken()){
     message.textContent="Your session has expired. Please sign in again.";
     return;
   }
