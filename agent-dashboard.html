@@ -1038,6 +1038,26 @@ function setMessage(title,description,error=false){
 }
 
 
+  function getAgentToken(){
+  try {
+    return sessionStorage.getItem("k636_agent_token") ||
+           localStorage.getItem("k636_agent_token");
+  } catch(error) {
+    console.error("Could not read agent login token:", error);
+    return null;
+  }
+}
+
+function clearAgentSession(){
+  try {
+    sessionStorage.removeItem("k636_agent_token");
+    sessionStorage.removeItem("k636_agent");
+    localStorage.removeItem("k636_agent_token");
+    localStorage.removeItem("k636_agent");
+  } catch(error) {
+    console.error("Could not clear agent session:", error);
+  }
+}
 async function apiRequest(path, options = {}) {
   const token = sessionStorage.getItem("k636_agent_token");
 
@@ -1512,8 +1532,7 @@ async function verifyAgent(){
     const data=await apiRequest("/agents/me");
 
     if(!data.response.ok||!data.result||data.result.success!==true||!data.result.agent){
-      sessionStorage.removeItem("k636_agent_token");
-      sessionStorage.removeItem("k636_agent");
+      clearAgentSession();
       setMessage("Your session is invalid or expired","Please sign in again. If your account is awaiting approval, contact the administrator.",true);
       return;
     }
@@ -1588,8 +1607,7 @@ async function agentLogout(){
   }catch(error){
     console.warn("Sign-out request could not reach the server.",error);
   }finally{
-    sessionStorage.removeItem("k636_agent_token");
-    sessionStorage.removeItem("k636_agent");
+    clearAgentSession();
     window.location.replace(LOGIN_PAGE);
   }
 }
