@@ -1386,7 +1386,7 @@ router.post("/announcements", async (req, res) => {
             ':' ||
             imported.phone,
 
-            $1,
+                        $1::bigint,
 
             imported.phone,
 
