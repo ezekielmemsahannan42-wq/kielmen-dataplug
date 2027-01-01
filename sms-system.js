@@ -1435,7 +1435,7 @@ router.post("/announcements", async (req, res) => {
         success: true,
 
         message:
-          "Promotion saved to the SMS queue. Sailup will process the messages.",
+  "Promotion successfully added to the SMS queue. Messages are awaiting processing by the Sailup worker.",
 
         campaignId,
 
