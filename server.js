@@ -4646,6 +4646,165 @@ if (status === "paid") {
     }
   }
 );
+
+// ============================================================
+// KIELMEN OWNER: MANUAL PAYSTACK MOBILE MONEY TRANSFER
+// This endpoint is for the business owner only.
+// It does not use agent balances or agent withdrawals.
+// ============================================================
+
+app.get(
+  "/owner/manual-momo-networks",
+  requireOwner,
+  async (_req, res) => {
+    try {
+      const banks = await paystackRequest(
+        "/bank?currency=GHS&type=mobile_money"
+      );
+
+      const networks = (Array.isArray(banks) ? banks : [])
+        .filter(bank => bank.active !== false)
+        .map(bank => ({
+          name: String(bank.name || ""),
+          code: String(bank.code || "")
+        }))
+        .filter(bank => bank.name && bank.code);
+
+      return res.json({
+        success: true,
+        networks
+      });
+    } catch (error) {
+      console.error("Kielmen MoMo networks:", error.message);
+
+      return res.status(502).json({
+        success: false,
+        message: error.message || "Could not load Paystack networks."
+      });
+    }
+  }
+);
+
+app.post(
+  "/owner/manual-momo-transfer",
+  requireOwner,
+  async (req, res) => {
+    try {
+      const name = String(req.body?.name || "").trim();
+      const phone = normalizePhone(req.body?.phone);
+      const bankCode = String(req.body?.bankCode || "").trim();
+      const amount = Number(req.body?.amount);
+
+      if (!name || name.length > 120) {
+        return res.status(400).json({
+          success: false,
+          message: "Enter the recipient's name."
+        });
+      }
+
+      if (!validGhanaPhone(phone)) {
+        return res.status(400).json({
+          success: false,
+          message: "Enter a valid Ghana mobile number."
+        });
+      }
+
+      if (
+        !Number.isFinite(amount) ||
+        amount < 1 ||
+        amount > 100000 ||
+        Math.round(amount * 100) !== amount * 100
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "Amount must be between GH₵1 and GH₵100,000, with up to 2 decimal places."
+        });
+      }
+
+      if (!bankCode) {
+        return res.status(400).json({
+          success: false,
+          message: "Select a mobile money network."
+        });
+      }
+
+      // Verify the selected network against Paystack's live list.
+      const banks = await paystackRequest(
+        "/bank?currency=GHS&type=mobile_money"
+      );
+
+      const selectedBank = (Array.isArray(banks) ? banks : [])
+        .find(bank =>
+          String(bank.code || "") === bankCode &&
+          bank.active !== false
+        );
+
+      if (!selectedBank) {
+        return res.status(400).json({
+          success: false,
+          message: "That mobile money network is not currently available on Paystack."
+        });
+      }
+
+      // Create the recipient using Paystack's mobile_money recipient type.
+      const recipient = await paystackRequest(
+        "/transferrecipient",
+        "POST",
+        {
+          type: "mobile_money",
+          name,
+          account_number: phone,
+          bank_code: bankCode,
+          currency: "GHS"
+        }
+      );
+
+      if (!recipient?.recipient_code) {
+        throw new Error("Paystack did not return a recipient code.");
+      }
+
+      // Each transfer receives a unique reference.
+      const reference = crypto.randomUUID();
+
+      // Amount is sent to Paystack in pesewas.
+      const transfer = await paystackRequest(
+        "/transfer",
+        "POST",
+        {
+          source: "balance",
+          amount: Math.round(amount * 100),
+          recipient: recipient.recipient_code,
+          reference,
+          reason: "KIELMEN owner manual mobile money transfer"
+        }
+      );
+
+      return res.json({
+        success: true,
+        message: transfer.status || "Transfer submitted to Paystack.",
+        reference,
+        transferStatus: transfer.status || "pending",
+        transferCode: transfer.transfer_code || null,
+        amount,
+        recipientName: name,
+        recipientPhone: phone,
+        network: selectedBank.name
+      });
+
+    } catch (error) {
+      console.error(
+        "KIELMEN owner manual transfer:",
+        error.message
+      );
+
+      return res.status(502).json({
+        success: false,
+        message: error.message || "Paystack transfer could not be initiated."
+      });
+    }
+  }
+);
+
 // ============================================================
 // OWNER WEBSITE SETTINGS API
 // ============================================================
