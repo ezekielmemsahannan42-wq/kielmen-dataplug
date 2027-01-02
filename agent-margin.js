@@ -208,7 +208,7 @@ async function calculateAgentMargin(pool, agentId) {
         COALESCE(
           SUM(w.amount::numeric) FILTER (
             WHERE LOWER(TRIM(COALESCE(w.status, '')))
-              IN ('pending', 'approved', 'paid', 'sent')
+              IN ('pending', 'processing', 'approved', 'paid', 'sent')
           ),
           0
         ) AS reserved_amount,
@@ -216,7 +216,7 @@ async function calculateAgentMargin(pool, agentId) {
         COALESCE(
           SUM(w.amount::numeric) FILTER (
             WHERE LOWER(TRIM(COALESCE(w.status, '')))
-              IN ('pending', 'approved')
+              IN ('pending', 'processing', 'approved')
           ),
           0
         ) AS pending_amount
