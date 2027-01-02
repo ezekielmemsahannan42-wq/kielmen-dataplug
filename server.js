@@ -617,7 +617,7 @@ async function createAgentTables() {
       amount NUMERIC(10,2) NOT NULL CHECK (amount >= 10),
       phone VARCHAR(20) NOT NULL,
       provider VARCHAR(30) NOT NULL,
-      status VARCHAR(20) NOT NULL DEFAULT 'processing',
+      status VARCHAR(20) NOT NULL DEFAULT 'pending',
       transfer_reference VARCHAR(100) UNIQUE,
       transfer_code VARCHAR(100),
       failure_reason TEXT,
@@ -3110,14 +3110,14 @@ app.put(
             COALESCE(
               SUM(amount) FILTER (
                 WHERE LOWER(TRIM(COALESCE(status, '')))
-                  IN ('pending', 'approved', 'paid')
+                  IN ('pending', 'processing', 'approved', 'paid')
               ), 0
             ) AS reserved_amount,
 
             COALESCE(
               SUM(amount) FILTER (
                 WHERE LOWER(TRIM(COALESCE(status, '')))
-                  IN ('pending', 'approved')
+                  IN ('pending', 'processing', 'approved')
               ), 0
             ) AS pending_amount
 
@@ -4623,7 +4623,7 @@ app.get(
 
             COALESCE(
               SUM(amount) FILTER (
-                WHERE LOWER(TRIM(status)) IN ('pending', 'approved')
+                WHERE LOWER(TRIM(status)) IN ('pending', 'processing', 'approved')
               ),
               0
             ) AS pending_amount
