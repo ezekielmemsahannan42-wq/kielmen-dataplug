@@ -5724,7 +5724,7 @@ app.get("/owner/stats", requireOwner, async (req, res) => {
         COUNT(*)::int AS "pendingWithdrawals",
         COALESCE(SUM(amount), 0) AS "pendingWithdrawalAmount"
       FROM agent_withdrawals
-      WHERE LOWER(TRIM(COALESCE(status, ''))) = 'pending'
+      WHERE LOWER(TRIM(COALESCE(status, ''))) IN ('pending', 'processing', 'approved')
     `);
 
         const stats = result.rows[0];
