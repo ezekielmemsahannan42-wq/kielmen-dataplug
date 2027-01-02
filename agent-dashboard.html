@@ -903,12 +903,53 @@ footer{padding:20px 0 30px;text-align:center;color:#94a3b8;font-size:11px}
   </div>
   <div class="card">
     <h3>Request a Withdrawal</h3>
-    <div class="notice">Minimum withdrawal: GH₵0.10. Today's profit becomes withdrawable the following day.</div>
-    <div class="field"><label for="withdrawAmount">Amount (GH₵)</label><input type="number" id="withdrawAmount" min="0.10" step="0.01" placeholder="e.g. 50.00"></div>
-    <div class="field"><label for="withdrawProvider">Mobile Money Provider</label><select id="withdrawProvider"><option value="MTN">MTN MoMo</option><option value="TELECEL">Telecel Cash</option><option value="AIRTELTIGO">AirtelTigo Money</option></select></div>
-    <div class="field"><label for="withdrawPhone">Mobile Money Number</label><input type="tel" id="withdrawPhone" maxlength="15" placeholder="0241234567"></div>
-    <button class="btn btn-primary btn-block" id="withdrawSubmit" type="button" onclick="submitWithdrawal()">Request Withdrawal</button>
-    <p id="withdrawMessage" class="message"></p>
+
+<div class="notice">
+  Minimum withdrawal: GH₵10.
+  Maximum daily withdrawal: GH₵1,000.
+  Today's profit becomes withdrawable the following day.
+  Payments are processed automatically.
+</div>
+
+<div class="field">
+  <label for="withdrawAmount">Amount (GH₵)</label>
+  <input
+    type="number"
+    id="withdrawAmount"
+    min="10"
+    max="1000"
+    step="0.01"
+    placeholder="Enter amount"
+    required>
+</div>
+
+<div class="field">
+  <label for="withdrawProvider">Mobile Money Provider</label>
+  <select id="withdrawProvider" required>
+    <option value="MTN">MTN MoMo</option>
+    <option value="TELECEL">Telecel Cash</option>
+    <option value="AIRTELTIGO">AirtelTigo Money</option>
+  </select>
+</div>
+
+<div class="field">
+  <label for="withdrawPhone">Mobile Money Number</label>
+  <input
+    type="tel"
+    id="withdrawPhone"
+    maxlength="15"
+    placeholder="0241234567"
+    required>
+</div>
+
+<button class="btn btn-primary btn-block"
+  id="withdrawSubmit"
+  type="button"
+  onclick="submitWithdrawal()">
+  Withdraw Now
+</button>
+
+<p id="withdrawMessage" class="message"></p>
   </div>
   <div class="card">
     <h3>Withdrawal History</h3>
@@ -2487,9 +2528,17 @@ async function submitWithdrawal(){
   const amount=Number(amountInput.value);
   const pesewas=Math.round(amount*100);
 
-  if(amountInput.value.trim()===""||!Number.isFinite(amount)||!Number.isSafeInteger(pesewas)||pesewas<10||Math.abs(amount*100-pesewas)>0.000001){
-    message.textContent="Enter a valid withdrawal amount of at least GH₵0.10.";
-    return;
+  if (
+  amountInput.value.trim() === "" ||
+  !Number.isFinite(amount) ||
+  !Number.isSafeInteger(pesewas) ||
+  pesewas < 1000 ||
+  pesewas > 100000 ||
+  Math.abs(amount * 100 - pesewas) > 0.000001
+) {
+  message.textContent =
+    "Enter an amount between GH₵10 and GH₵1,000.";
+  return;
   }
 
   if(!/^(0\d{9}|233\d{9})$/.test(phone.replace(/\s+/g,""))){
@@ -2512,7 +2561,8 @@ async function submitWithdrawal(){
       throw new Error(data.result?.message||"Your withdrawal request could not be submitted.");
     }
 
-    message.textContent="Withdrawal request submitted successfully. Your request is awaiting processing.";
+    message.textContent =
+  data.result.message || "Your withdrawal has been submitted for automatic processing.";
     amountInput.value="";
     await loadWithdrawals();
 
@@ -2520,7 +2570,7 @@ async function submitWithdrawal(){
     message.textContent=error.message;
   }finally{
     button.disabled=false;
-    button.textContent="Request Withdrawal";
+    button.textContent = "Withdraw Now";
   }
 }
 
