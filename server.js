@@ -610,25 +610,55 @@ async function createAgentTables() {
     )
   `);
 
-  await pool.query(`
+    await pool.query(`
     CREATE TABLE IF NOT EXISTS agent_withdrawals (
       id BIGSERIAL PRIMARY KEY,
       agent_id BIGINT NOT NULL REFERENCES agents(id),
-      amount NUMERIC(10,2) NOT NULL CHECK (amount > 0),
+      amount NUMERIC(10,2) NOT NULL CHECK (amount >= 10),
       phone VARCHAR(20) NOT NULL,
       provider VARCHAR(30) NOT NULL,
-      status VARCHAR(20) NOT NULL DEFAULT 'pending'
-        CHECK (
-          status IN (
-            'pending',
-            'approved',
-            'rejected',
-            'paid'
-          )
-        ),
+      status VARCHAR(20) NOT NULL DEFAULT 'processing',
+      transfer_reference VARCHAR(100) UNIQUE,
+      transfer_code VARCHAR(100),
+      failure_reason TEXT,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
+  `);
+
+  await pool.query(`
+    ALTER TABLE agent_withdrawals
+    DROP CONSTRAINT IF EXISTS agent_withdrawals_status_check
+  `);
+
+  await pool.query(`
+    ALTER TABLE agent_withdrawals
+    ADD CONSTRAINT agent_withdrawals_status_check
+    CHECK (
+      status IN (
+        'pending',
+        'processing',
+        'approved',
+        'rejected',
+        'paid',
+        'failed'
+      )
+    )
+  `);
+
+  await pool.query(`
+    ALTER TABLE agent_withdrawals
+    ADD COLUMN IF NOT EXISTS transfer_reference VARCHAR(100)
+  `);
+
+  await pool.query(`
+    ALTER TABLE agent_withdrawals
+    ADD COLUMN IF NOT EXISTS transfer_code VARCHAR(100)
+  `);
+
+  await pool.query(`
+    ALTER TABLE agent_withdrawals
+    ADD COLUMN IF NOT EXISTS failure_reason TEXT
   `);
 
   // Record when a withdrawal request is reviewed.
@@ -3835,7 +3865,10 @@ app.post(
 );
 
 
-// Submit a withdrawal request.
+// ============================================================
+// AGENT: AUTOMATIC MOBILE MONEY WITHDRAWAL
+// ============================================================
+
 app.post(
   "/agents/withdrawals",
   requireAgent,
@@ -3849,17 +3882,17 @@ app.post(
       .toUpperCase();
 
     if (
-  !Number.isFinite(amount) ||
-  Math.abs(amount * 100 - Math.round(amount * 100)) > 0.000001 ||
-  amount < 0.10 ||
-  amount <= 0
-) {
-  return res.status(400).json({
-    success: false,
-    message:
-      "Enter a valid withdrawal amount of at least GH₵0.10."
-  });
+      !Number.isFinite(amount) ||
+      amount < 10 ||
+      amount > 1000 ||
+      Math.round(amount * 100) !== amount * 100
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Enter an amount between GH₵10 and GH₵1,000."
+      });
     }
+
     if (!validGhanaPhone(phone)) {
       return res.status(400).json({
         success: false,
@@ -3870,21 +3903,22 @@ app.post(
     if (!["MTN", "TELECEL", "AIRTELTIGO"].includes(provider)) {
       return res.status(400).json({
         success: false,
-        message:
-          "Select MTN MoMo, Telecel Cash, or AirtelTigo Money."
+        message: "Select a valid Mobile Money network."
       });
     }
 
     const client = await pool.connect();
+    let withdrawalId = null;
+    let transferAttempted = false;
+    let transferReference = null;
 
     try {
       await client.query("BEGIN");
 
-      // Lock the agent row so simultaneous requests cannot
-      // withdraw the same balance twice.
+      // Lock the agent account to prevent simultaneous withdrawals.
       const agentResult = await client.query(
         `
-          SELECT id
+          SELECT id, full_name
           FROM agents
           WHERE id = $1
             AND status = 'approved'
@@ -3902,86 +3936,131 @@ app.post(
         });
       }
 
+      const agent = agentResult.rows[0];
+
+      // Calculate previous-day earnings and today's withdrawals
+      // using Ghana time.
       const balanceResult = await client.query(
         `
           WITH time_boundary AS (
-  SELECT
-    date_trunc(
-      'day',
-      NOW() AT TIME ZONE 'Africa/Accra'
-    ) AT TIME ZONE 'Africa/Accra' AS today_start
-),
+            SELECT
+              date_trunc(
+                'day',
+                NOW() AT TIME ZONE 'Africa/Accra'
+              ) AT TIME ZONE 'Africa/Accra' AS today_start
+          ),
 
-earnings AS (
-  SELECT
-    COALESCE(
-      SUM(o.amount - o.agent_base_price) FILTER (
-        WHERE o.created_at < t.today_start
-      ),
-      0
-    ) AS previous_earnings,
+          earnings AS (
+            SELECT
+              COALESCE(
+                SUM(o.amount - o.agent_base_price) FILTER (
+                  WHERE o.created_at < t.today_start
+                ),
+                0
+              ) AS previous_earnings
 
-    COALESCE(
-      SUM(o.amount - o.agent_base_price) FILTER (
-        WHERE o.created_at >= t.today_start
-      ),
-      0
-    ) AS todays_earnings
+            FROM orders o
+            CROSS JOIN time_boundary t
 
-  FROM orders o
-  CROSS JOIN time_boundary t
+            WHERE o.agent_id = $1
+              AND LOWER(TRIM(COALESCE(o.status, ''))) = 'paid'
+              AND o.agent_base_price IS NOT NULL
+              AND LOWER(
+                TRIM(COALESCE(o.delivery_status, ''))
+              ) <> 'refunded'
+          ),
 
-  WHERE o.agent_id = $1
-    AND LOWER(TRIM(COALESCE(o.status, ''))) = 'paid'
-    AND o.agent_base_price IS NOT NULL
-    AND LOWER(TRIM(COALESCE(o.delivery_status, ''))) <> 'refunded'
-),
+          withdrawals AS (
+            SELECT
+              COALESCE(
+                SUM(w.amount) FILTER (
+                  WHERE LOWER(TRIM(w.status))
+                    IN (
+                      'pending',
+                      'processing',
+                      'approved',
+                      'paid'
+                    )
+                ),
+                0
+              ) AS reserved_amount,
 
-withdrawals AS (
-  SELECT
-    COALESCE(
-      SUM(amount) FILTER (
-        WHERE LOWER(TRIM(COALESCE(status, '')))
-          IN ('pending', 'approved', 'paid')
-      ),
-      0
-    ) AS reserved_amount
+              COALESCE(
+                SUM(w.amount) FILTER (
+                  WHERE LOWER(TRIM(w.status))
+                    IN (
+                      'pending',
+                      'processing',
+                      'approved',
+                      'paid'
+                    )
+                    AND w.created_at >= t.today_start
+                ),
+                0
+              ) AS today_withdrawals
 
-  FROM agent_withdrawals
-  WHERE agent_id = $1
-)
+            FROM agent_withdrawals w
+            CROSS JOIN time_boundary t
+            WHERE w.agent_id = $1
+          )
 
-SELECT
-  earnings.previous_earnings,
-  earnings.todays_earnings,
-  withdrawals.reserved_amount
-FROM earnings
-CROSS JOIN withdrawals
+          SELECT
+            earnings.previous_earnings,
+            withdrawals.reserved_amount,
+            withdrawals.today_withdrawals
+          FROM earnings
+          CROSS JOIN withdrawals
         `,
         [req.agentId]
       );
+
       const balance = balanceResult.rows[0];
 
-const previousEarnings = Number(
-  balance.previous_earnings || 0
-);
+      const previousEarnings = Number(
+        balance.previous_earnings || 0
+      );
 
-const reservedAmount = Number(
-  balance.reserved_amount || 0
-);
+      const reservedAmount = Number(
+        balance.reserved_amount || 0
+      );
 
-const availableBalance = Math.max(
-  0,
-  previousEarnings - reservedAmount
-);
+      const todayWithdrawals = Number(
+        balance.today_withdrawals || 0
+      );
+
+      const availableBalance = Math.max(
+        0,
+        previousEarnings - reservedAmount
+      );
+
+      const remainingDailyLimit = Math.max(
+        0,
+        1000 - todayWithdrawals
+      );
 
       if (amount > availableBalance + 0.000001) {
+        await client.query("ROLLBACK");
+
         return res.status(400).json({
           success: false,
           message:
-            `Insufficient available balance. Your available balance is GH₵${availableBalance.toFixed(2)}.`
+            `Insufficient available balance. Available: GH₵${availableBalance.toFixed(2)}.`
         });
       }
+
+      if (amount > remainingDailyLimit + 0.000001) {
+        await client.query("ROLLBACK");
+
+        return res.status(400).json({
+          success: false,
+          message:
+            `Your remaining daily withdrawal limit is GH₵${remainingDailyLimit.toFixed(2)}.`
+        });
+      }
+
+      // Save a unique reference BEFORE contacting Paystack.
+      // This allows the webhook to identify the transfer.
+      transferReference = `KIELMEN-WD-${crypto.randomUUID()}`;
 
       const withdrawalResult = await client.query(
         `
@@ -3990,65 +4069,251 @@ const availableBalance = Math.max(
             amount,
             phone,
             provider,
-            status
+            status,
+            transfer_reference
           )
-          VALUES ($1, $2, $3, $4, 'pending')
+          VALUES ($1, $2, $3, $4, 'pending', $5)
           RETURNING
             id,
             amount,
             phone,
             provider,
             status,
+            transfer_reference,
             created_at
         `,
-        [req.agentId, amount, phone, provider]
+        [
+          req.agentId,
+          amount,
+          phone,
+          provider,
+          transferReference
+        ]
       );
 
-     await client.query("COMMIT");
+      withdrawalId = withdrawalResult.rows[0].id;
 
+      await client.query("COMMIT");
 
+      // Get Paystack's active Ghana mobile-money networks.
+      const banks = await paystackRequest(
+        "/bank?currency=GHS&type=mobile_money"
+      );
 
- // ============================================================
-// NOTIFY OWNER BY SMS: NEW AGENT WITHDRAWAL REQUEST
-// ============================================================
+      const normalizeNetworkName = value =>
+        String(value || "")
+          .toUpperCase()
+          .replace(/[^A-Z0-9]/g, "");
 
-try {
-  await smsSystem.enqueueWithdrawalRequested(
-    pool,
-    {
-      id: withdrawalResult.rows[0].id,
-      ownerPhone: "0533878548"
-    }
-  );
+      const networkAliases = {
+        MTN: ["MTN", "MTNMOBILEMONEY"],
+        TELECEL: ["TELECEL", "TELECELCASH"],
+        AIRTELTIGO: ["AIRTELTIGO", "AIRTELTIGOMONEY"]
+      };
 
-  console.log(
-    "Owner withdrawal request SMS queued:",
-    withdrawalResult.rows[0].id
-  );
+      const selectedBank = (
+        Array.isArray(banks) ? banks : []
+      ).find(bank => {
+        const bankName = normalizeNetworkName(bank.name);
 
-} catch (smsError) {
-  console.error(
-    "Owner withdrawal request SMS error:",
-    smsError.message
-  );
-}
+        return (
+          bank.active !== false &&
+          networkAliases[provider].some(alias =>
+            bankName.includes(alias)
+          )
+        );
+      });
 
-// Return the normal response to the agent.
-return res.status(201).json({
-  success: true,
-  message:
-    "Withdrawal request submitted successfully. It is pending owner review; money has not yet been sent.",
-  withdrawal: withdrawalResult.rows[0]
-});
+      if (!selectedBank) {
+        throw new Error(
+          "Paystack does not currently list this mobile-money network as active."
+        );
+      }
+
+      // Create the agent's mobile-money recipient.
+      const recipient = await paystackRequest(
+        "/transferrecipient",
+        "POST",
+        {
+          type: "mobile_money",
+          name: agent.full_name,
+          account_number: phone,
+          bank_code: String(selectedBank.code),
+          currency: "GHS"
+        }
+      );
+
+      if (!recipient?.recipient_code) {
+        throw new Error(
+          "Paystack did not return a mobile-money recipient code."
+        );
+      }
+
+      // A transfer request is now being attempted.
+      // If the network times out, keep it pending to avoid
+      // accidentally sending the same money a second time.
+      transferAttempted = true;
+
+      const transferResponse = await fetch(
+        "https://api.paystack.co/transfer",
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${PAYSTACK_SECRET_KEY}`,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            source: "balance",
+            amount: Math.round(amount * 100),
+            recipient: recipient.recipient_code,
+            reference: transferReference,
+            reason: `Kielmen agent withdrawal ${withdrawalId}`
+          })
+        }
+      );
+
+      const transferResult = await transferResponse
+        .json()
+        .catch(() => ({}));
+
+      // A definite Paystack rejection means no transfer was accepted.
+      if (!transferResponse.ok || transferResult.status !== true) {
+        const reason =
+          transferResult.message ||
+          `Paystack rejected the transfer (${transferResponse.status}).`;
+
+        await pool.query(
+          `
+            UPDATE agent_withdrawals
+            SET status = 'failed',
+                failure_reason = $1,
+                updated_at = NOW()
+            WHERE id = $2
+              AND status = 'pending'
+          `,
+          [reason, withdrawalId]
+        );
+
+        return res.status(502).json({
+          success: false,
+          message:
+            `Withdrawal failed: ${reason} Your earnings have been released back to your available balance.`,
+          withdrawal: {
+            id: withdrawalId,
+            status: "failed",
+            amount
+          }
+        });
+      }
+
+      const transferData = transferResult.data || {};
+
+      await pool.query(
+        `
+          UPDATE agent_withdrawals
+          SET transfer_code = $1,
+              updated_at = NOW()
+          WHERE id = $2
+            AND status = 'pending'
+        `,
+        [
+          transferData.transfer_code || null,
+          withdrawalId
+        ]
+      );
+
+      return res.status(202).json({
+        success: true,
+        message:
+          "Your withdrawal has been sent to Paystack and is awaiting final confirmation. Check your withdrawal history for the result.",
+        withdrawal: {
+          id: withdrawalId,
+          amount,
+          phone,
+          provider,
+          status: "pending",
+          reference: transferReference,
+          transferCode: transferData.transfer_code || null
+        }
+      });
+
     } catch (error) {
-      await client.query("ROLLBACK").catch(() => {});
+      console.error(
+        "Agent automatic withdrawal:",
+        withdrawalId,
+        error.message
+      );
 
-      console.error("Withdrawal request:", error.message);
+      if (withdrawalId) {
+        if (transferAttempted) {
+          // The request may have reached Paystack even if the
+          // connection timed out. Do not release or retry it here.
+          await pool.query(
+            `
+              UPDATE agent_withdrawals
+              SET failure_reason = $1,
+                  updated_at = NOW()
+              WHERE id = $2
+                AND status = 'pending'
+            `,
+            [
+              "Transfer outcome not yet confirmed. Check Paystack and withdrawal history before retrying.",
+              withdrawalId
+            ]
+          ).catch(updateError => {
+            console.error(
+              "Could not update uncertain withdrawal:",
+              updateError.message
+            );
+          });
+
+          return res.status(202).json({
+            success: true,
+            message:
+              "Paystack's response could not be confirmed. Your withdrawal remains pending. Do not submit it again until its status is checked.",
+            withdrawal: {
+              id: withdrawalId,
+              status: "pending",
+              reference: transferReference
+            }
+          });
+        }
+
+        // Recipient creation or network lookup failed before
+        // the transfer request was attempted. Safe to release.
+        await pool.query(
+          `
+            UPDATE agent_withdrawals
+            SET status = 'failed',
+                failure_reason = $1,
+                updated_at = NOW()
+            WHERE id = $2
+              AND status = 'pending'
+          `,
+          [error.message, withdrawalId]
+        ).catch(updateError => {
+          console.error(
+            "Could not mark withdrawal failed:",
+            updateError.message
+          );
+        });
+
+        return res.status(502).json({
+          success: false,
+          message:
+            `${error.message} Your earnings have been released back to your available balance.`,
+          withdrawal: {
+            id: withdrawalId,
+            status: "failed"
+          }
+        });
+      }
 
       return res.status(500).json({
         success: false,
-        message: "Could not submit your withdrawal request."
+        message: "Could not process your withdrawal."
       });
+
     } finally {
       client.release();
     }
@@ -4066,14 +4331,17 @@ app.get(
       const result = await pool.query(
         `
           SELECT
-            id,
-            amount,
-            phone,
-            provider,
-            status,
-            created_at,
-            updated_at
-          FROM agent_withdrawals
+  id,
+  amount,
+  phone,
+  provider,
+  status,
+  transfer_reference,
+  transfer_code,
+  failure_reason,
+  created_at,
+  updated_at
+FROM agent_withdrawals
           WHERE agent_id = $1
           ORDER BY created_at DESC
           LIMIT 100
@@ -8813,7 +9081,7 @@ app.get("/orders-by-phone/:phone", async (req, res) => {
 });
 
 // ============================================================
-// 19. PAYSTACK WEBHOOK — AUTOMATIC PAYMENT PROCESSING
+// 19. PAYSTACK WEBHOOK — PAYMENTS AND AGENT WITHDRAWALS
 // ============================================================
 
 app.post("/paystack-webhook", async (req, res) => {
@@ -8836,21 +9104,105 @@ app.post("/paystack-webhook", async (req, res) => {
     }
 
     const event = req.body;
+    const eventName = String(event?.event || "");
+    const data = event?.data || {};
 
-    // Acknowledge unrelated events without processing them.
-    if (event?.event !== "charge.success") {
+    // ========================================================
+    // AGENT WITHDRAWAL TRANSFER EVENTS
+    // ========================================================
+
+    if (
+      [
+        "transfer.success",
+        "transfer.failed",
+        "transfer.reversed"
+      ].includes(eventName)
+    ) {
+      const reference = String(data.reference || "").trim();
+
+      if (!reference || reference.length > 100) {
+        return res.sendStatus(400);
+      }
+
+      let newStatus;
+      let failureReason = null;
+
+      if (eventName === "transfer.success") {
+        newStatus = "paid";
+      } else {
+        newStatus = "failed";
+
+        failureReason =
+          data.reason ||
+          data.message ||
+          (
+            eventName === "transfer.reversed"
+              ? "Paystack reversed this transfer."
+              : "Paystack reported that this transfer failed."
+          );
+      }
+
+      const updateResult = await pool.query(
+        `
+          UPDATE agent_withdrawals
+          SET
+            status = $1,
+            transfer_code = COALESCE($2, transfer_code),
+            failure_reason = $3,
+            updated_at = NOW()
+          WHERE transfer_reference = $4
+            AND (
+              status IN ('pending', 'processing')
+              OR $1 = 'failed'
+            )
+          RETURNING
+            id,
+            agent_id,
+            amount,
+            status,
+            transfer_reference
+        `,
+        [
+          newStatus,
+          data.transfer_code || null,
+          failureReason,
+          reference
+        ]
+      );
+
+      if (!updateResult.rowCount) {
+        console.warn(
+          "No matching agent withdrawal for Paystack transfer event:",
+          eventName,
+          reference
+        );
+      } else {
+        console.log(
+          "Agent withdrawal status updated:",
+          updateResult.rows[0].id,
+          newStatus,
+          reference
+        );
+      }
+
       return res.sendStatus(200);
     }
 
-    const reference = String(
-      event?.data?.reference || ""
-    ).trim();
+    // ========================================================
+    // EXISTING CUSTOMER PAYMENT AND WALLET DEPOSIT EVENTS
+    // ========================================================
+
+    // Acknowledge unrelated events without processing them.
+    if (eventName !== "charge.success") {
+      return res.sendStatus(200);
+    }
+
+    const reference = String(data.reference || "").trim();
 
     if (!reference || reference.length > 100) {
       return res.sendStatus(400);
     }
 
-    
     // Respond promptly to Paystack.
     res.sendStatus(200);
 
@@ -8899,7 +9251,6 @@ app.post("/paystack-webhook", async (req, res) => {
         error.message
       );
     }
-
 
   } catch (error) {
     console.error(
