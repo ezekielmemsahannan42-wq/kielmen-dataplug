@@ -2294,6 +2294,126 @@ async function loadWithdrawals() {
   }
 }
 
+
+// ======================================================
+// KIELMEN OWNER MANUAL MOBILE MONEY TRANSFER
+// ======================================================
+
+async function initializeKielmenManualTransfer() {
+  const form = byId("kielmenManualTransferForm");
+  const networkSelect = byId("kielmenTransferNetwork");
+  const button = byId("kielmenTransferButton");
+  const status = byId("kielmenTransferStatus");
+
+  if (!form || !networkSelect || !button || !status) {
+    return;
+  }
+
+  if (form.dataset.bound === "true") {
+    return;
+  }
+
+  form.dataset.bound = "true";
+
+  try {
+    status.textContent = "Loading Paystack mobile money networks...";
+
+    const networkData = await ownerRequest(
+      "/owner/manual-momo-networks"
+    );
+
+    if (!networkData.success || !networkData.networks?.length) {
+      throw new Error("No mobile money networks are currently available.");
+    }
+
+    networkSelect.innerHTML =
+      '<option value="">Choose network</option>' +
+      networkData.networks.map(network =>
+        `<option value="${escapeHTML(network.code)}">${escapeHTML(network.name)}</option>`
+      ).join("");
+
+    status.textContent = "Ready. Enter the recipient details.";
+
+  } catch (error) {
+    status.textContent = error.message;
+  }
+
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+
+    if (button.disabled) return;
+
+    const name = byId("kielmenTransferName").value.trim();
+    const phone = byId("kielmenTransferPhone").value.trim();
+    const bankCode = networkSelect.value;
+    const amount = Number(
+      byId("kielmenTransferAmount").value
+    );
+
+    if (!name || !phone || !bankCode || !Number.isFinite(amount)) {
+      status.textContent = "Complete all transfer details.";
+      return;
+    }
+
+    const confirmed = window.confirm(
+      "Confirm KIELMEN manual transfer?\n\n" +
+      "Recipient: " + name + "\n" +
+      "Phone: " + phone + "\n" +
+      "Amount: GH₵" + amount.toFixed(2) + "\n\n" +
+      "This will send a real Paystack transfer request."
+    );
+
+    if (!confirmed) return;
+
+    button.disabled = true;
+    button.textContent = "SENDING...";
+    status.textContent = "Submitting transfer to Paystack...";
+
+    try {
+      const result = await ownerRequest(
+        "/owner/manual-momo-transfer",
+        {
+          method: "POST",
+          body: JSON.stringify({
+            name,
+            phone,
+            bankCode,
+            amount
+          })
+        }
+      );
+
+      if (!result.success) {
+        throw new Error(result.message || "Transfer failed.");
+      }
+
+      status.textContent =
+        "Paystack response: " + result.transferStatus +
+        " | Amount: GH₵" + Number(result.amount).toFixed(2) +
+        " | Recipient: " + result.recipientPhone +
+        " | Reference: " + result.reference;
+
+      if (
+        ["success", "pending"].includes(
+          String(result.transferStatus).toLowerCase()
+        )
+      ) {
+        form.reset();
+
+        // Reload the network list after resetting the form.
+        networkSelect.innerHTML =
+          '<option value="">Reload the dashboard to select a network again</option>';
+      }
+
+    } catch (error) {
+      status.textContent = error.message;
+    } finally {
+      button.disabled = false;
+      button.textContent = "SEND MONEY";
+    }
+  });
+}
+
 /* =========================================
    LIVE AGENT PROFIT BALANCES
 ========================================= */
@@ -4027,7 +4147,8 @@ async function startDashboard() {
   showDashboard();
 
   await loadDashboard();
-   initializeProfitReport();
+initializeProfitReport();
+await initializeKielmenManualTransfer();
 
   stopRefreshTimer();
 
